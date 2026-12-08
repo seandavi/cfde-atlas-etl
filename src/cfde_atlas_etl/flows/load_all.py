@@ -30,6 +30,7 @@ from typing import Any
 from prefect import flow, get_run_logger
 
 from cfde_atlas_etl.flows.c2m2 import load_c2m2
+from cfde_atlas_etl.flows.dataset_mentions import dataset_mentions
 from cfde_atlas_etl.flows.citing_grant_details import load_citing_grant_details
 from cfde_atlas_etl.flows.citing_grants import load_citing_grants
 from cfde_atlas_etl.flows.citing_publications import load_citing_publications
@@ -42,6 +43,7 @@ from cfde_atlas_etl.flows.projects import load_projects
 from cfde_atlas_etl.flows.publications import load_publications
 from cfde_atlas_etl.flows.pubsearch_evidence import pubsearch_evidence
 from cfde_atlas_etl.flows.pubsearch_run import pubsearch_run
+from cfde_atlas_etl.flows.refresh_graph import refresh_graph
 from cfde_atlas_etl.flows.refresh_inventory import refresh_inventory
 
 
@@ -133,6 +135,13 @@ async def load_all() -> dict[str, Any]:
                 f"pubsearch_evidence_{program}", partial(pubsearch_evidence, ps["run_id"])
             )
             results[name] = ev
+
+    # Dataset identifier mentions in Europe PMC (#86), then the graph rebuild (#87),
+    # which reads everything above.
+    name, dm = await _safe("dataset_mentions", dataset_mentions)
+    results[name] = dm
+    name, gr = await _safe("graph", refresh_graph)
+    results[name] = gr
 
     # Inventory + README regen always run last so they reflect whatever did land.
     name, inv = await _safe("data_inventory", refresh_inventory)

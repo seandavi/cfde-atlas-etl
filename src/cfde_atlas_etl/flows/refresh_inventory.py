@@ -20,7 +20,7 @@ from prefect import flow, get_run_logger, task
 
 from cfde_atlas_etl.config import get_settings
 
-INVENTORIED_SCHEMAS = ("analytics", "raw", "c2m2")
+INVENTORIED_SCHEMAS = ("analytics", "raw", "c2m2", "graph")
 
 # Topical grouping for chat / README / about-page presentation.
 # (regex against fully-qualified name -> section label, first match wins)
@@ -38,6 +38,8 @@ SECTION_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"^analytics\.github"), "github"),
     (re.compile(r"^analytics\.ga"), "ga"),
     (re.compile(r"^analytics\.pubsearch_"), "pubsearch"),
+    (re.compile(r"^analytics\.(dataset_mentions|c2m2_dataset_ids)$"), "dataset-mentions"),
+    (re.compile(r"^graph\."), "graph"),
     (re.compile(r"^analytics\.data_inventory$"), "infra"),
     (re.compile(r"^c2m2\."), "c2m2"),
     (re.compile(r"^raw\."), "raw"),
@@ -66,6 +68,7 @@ async def enumerate_relations() -> list[dict[str, Any]]:
             JOIN pg_namespace n ON n.oid = c.relnamespace
             WHERE n.nspname = ANY (%s)
               AND c.relkind IN ('r','v','m')
+              AND NOT (n.nspname = 'graph' AND c.relname LIKE 'v\\_%%')  -- graph build internals
             ORDER BY n.nspname, c.relname
             """,
             (list(INVENTORIED_SCHEMAS),),
