@@ -30,10 +30,10 @@ from typing import Any
 from prefect import flow, get_run_logger
 
 from cfde_atlas_etl.flows.c2m2 import load_c2m2
-from cfde_atlas_etl.flows.dataset_mentions import dataset_mentions
 from cfde_atlas_etl.flows.citing_grant_details import load_citing_grant_details
 from cfde_atlas_etl.flows.citing_grants import load_citing_grants
 from cfde_atlas_etl.flows.citing_publications import load_citing_publications
+from cfde_atlas_etl.flows.dataset_mentions import dataset_mentions
 from cfde_atlas_etl.flows.drc import load_drc
 from cfde_atlas_etl.flows.ga import load_ga
 from cfde_atlas_etl.flows.github import load_github
