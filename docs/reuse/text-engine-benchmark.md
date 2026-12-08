@@ -20,6 +20,12 @@ Today's baseline is DuckDB `regexp_matches` over the R2 parquet
 A Rust engine, tantivy, or DuckDB FTS is not needed for batch mining. Tantivy is the only option
 that changes interactive latency (milliseconds instead of seconds), and the need for that is not established.
 
+**With lead decision 4** (mining tables live in cdsci-lake as general corpus-wide tables built by its plain-SQL
+transform runner), the batch side is two `kind FULL` SQL models, drafted and tested in
+`experiments/pmc_text/models/pmc/` (see [Lake transform models](#lake-transform-models)). A third rule matters
+there: **every regex must be a string literal.** A pattern taken from a column or subquery is compiled per row,
+which made the first drafts 35–150× slower.
+
 ## Setup
 
 - Host onclappc02: 64 cores, 502 GB RAM, `/data` on a rotational 14.6 TB volume
@@ -148,9 +154,45 @@ No. In the sample, REF is 39% of rows but only **11.8% of text bytes**, and scan
 REF also holds formal data citations: dataset DOIs and accessions in reference lists. 47 `ST` papers and 73 `SR*` papers in the sample
 mention the accession only in REF. Filter with `section_type <> 'REF'` in the query instead.
 
+## Lake transform models
+
+Lead decision 4: corpus-wide mention tables in cdsci-lake, built by the ADR-0021 runner
+(`transform/models/<schema>/<table>.sql`, one `SELECT`, header directives, sibling `.test.sql`); cfde-atlas-etl
+pulls the CFDE slice. Drafts, ready to copy into cdsci-lake `transform/models/pmc/`:
+
+| model | key | sample run (warm) | sample rows | full corpus (extrap.) |
+|---|---|---:|---:|---|
+| `pmc.accession_mention` (16 patterns, typed: `geo_series`, `sra`, `dbgap_study`, `mw_study`, `doi_prefix_*`, ...) | pmcid, passage_index, accession_type, accession | 1.2 s (12.7 s first run) | 45,330 | ≈1.5M rows; R2-bound ≈25 min, ≈1–7 min on a local mirror |
+| `pmc.name_mention` (222 names, per-name case sensitivity) | pmcid, passage_index, name | 4.9 s | 331,435 | ≈10.6M rows; R2-bound ≈25 min, ≈2.5 min warm local |
+
+Both uniqueness tests pass (0 rows). Run locally against the sample with `experiments/pmc_text/runmodels.py`,
+which attaches a fake `lake.pmc.passages` view over the sample parquet.
+
+Design choices in the drafts:
+
+- **Literal prefilter, then per-pattern work on the candidates.** In the first drafts the prefilter regex came from
+  a column or subquery. That ran in 93 s (accessions) and 758 s (names) instead of 1.2 s and 4.9 s. The name model's literal
+  alternation is about 3.3 kB of generated SQL. Regenerate it when the dictionary changes. Moving the dictionary to a seed table
+  doesn't remove this: the prefilter still has to be a literal.
+- **Leading `\b` on accessions.** The brief's battery had no boundaries. With `\b`, `ST[0-9]{6}` drops from 2,682 to 105
+  occurrences and `PR[0-9]{6}` from 918 to 43; most of the unbounded hits were inside longer tokens.
+  GEO/SRA/BioProject counts barely move. DOI-prefix patterns capture the full DOI suffix.
+- **Ambiguous names are case-sensitive** (42 names: TARGET, STRING, RECOVER, GEO, MIMIC, SPARC, ...). TARGET goes from
+  360,864 passages to 887. They still need a judging step; case only removes the cheapest false positives.
+- **Duplicate passages in `lake.pmc.passages`.** (pmcid, passage_index) is not unique: 10,233 keys in the sample
+  (78 pmcids; 98% are byte-identical rows, i.e. an article ingested twice). `lake.pmc.documents` has 9,118
+  duplicated pmcids corpus-wide. The models collapse duplicates (`max(n_matches)`, `min(section_type)`). The real fix
+  belongs in the pmc EL in cdsci-lake.
+- No snippet column. Context is one join away: `JOIN lake.pmc.passages USING (pmcid, passage_index)`.
+  No program mapping either. Name → CFDE program is cfde-atlas-etl's slice, not a corpus-wide fact.
+- Recall caveat: names split across a tab or newline in the source text (≈1 passage in 300k) are missed, as in every DuckDB variant above.
+
 ## Recommendation (minimum infrastructure)
 
-1. **A local mirror of `lake.pmc.passages`**: 4 columns, zstd parquet, about 95 GB, refreshed when the lake snapshot changes.
+0. **Land the two models in cdsci-lake** (`transform/models/pmc/`), `kind FULL`, run against R2 about 25 min each
+   (extrapolated) per pmc snapshot. That is acceptable for a table rebuilt once per snapshot, so the mirror below is
+   **optional**, for ad hoc work only.
+1. **A local mirror of `lake.pmc.passages`** (optional; for ad hoc lookups and dictionary iteration): 4 columns, zstd parquet, about 95 GB, refreshed when the lake snapshot changes.
    `materialize.py` is the recipe; drop the sampling and the TSV step. Put it outside `/data/davsean/tmp`, which has a 7-day cleanup,
    for example `/data/davsean/pmc-passages/`. A full copy at the measured 8–17 s per file is about 1 h sequential (extrapolation), less in parallel.
 2. **Query it with DuckDB.** For dictionaries, use prefilter, then `contains`, then per-name regex
@@ -182,6 +224,7 @@ uv run --with duckdb==1.5.4 python $W/bench_duckdb.py w3 'parquet/*.parquet' 'co
 uv run --with duckdb==1.5.4 python $W/w2more.py $W/w2_dictionary.txt      # contains variant + extract_all variant
 uv run --with duckdb==1.5.4 python $W/w2variants.py $W/w2_dictionary.txt  # alternation prefilter variants
 uv run --with duckdb==1.5.4 python $W/fts.py                              # DuckDB FTS (edit paths; needs ~90 GB RAM)
+uv run --with duckdb==1.5.4 python $W/runmodels.py                        # the two draft lake models against the sample
 # over R2 (from ~/Documents/git/cdsci-lake): pass comma-joined r2:// paths from files.txt
 CU_OPENALEX_LAKE_BACKEND=postgres uv run python $W/bench_duckdb.py w1 "$(paste -sd, /data/davsean/tmp/pmcbench/files.txt)"
 # ripgrep
