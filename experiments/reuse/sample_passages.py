@@ -17,8 +17,11 @@ N = int(sys.argv[2]) if len(sys.argv) > 2 else 3
 con = lake_connect(read_only=True)
 con.sql("select setseed(0.42)")
 con.sql(f"""create temp table samp as
-with e as (select distinct pmid, pmcid, program, accession, accession_type, year from '{OUT}/seed_mentions.parquet'
-           where tier = 1 and mention_class = 'external' and pmcid is not null),
+with e as (select distinct pmid, pmcid, program, accession, accession_type, year
+           from '{OUT}/seed_mentions.parquet' m join '{OUT}/paper_program_facts.parquet' f using (pmid, program)
+           -- the v1 external rule (see report.py); the 2026-12-07 sample was drawn with it
+           where tier = 1 and pmcid is not null and f.external_default and not m.repo_linked
+             and len(f.cfde_core_projects) = 0 and len(f.other_program_grants) = 0),
 r as (select *, row_number() over (partition by program order by hash(pmcid || accession || 'v1')) rn from e)
 select * from r where rn <= case when program = 'GTEx' then {2 * N} else {N} end""")
 pmcids = [r[0] for r in con.sql("select distinct pmcid from samp").fetchall()]
