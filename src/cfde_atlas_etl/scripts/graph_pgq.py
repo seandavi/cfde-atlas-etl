@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import code
 import os
+import re
 from pathlib import Path
 
 import duckdb
@@ -100,12 +101,17 @@ def connect(db: str = ":memory:", database_url: str | None = None) -> duckdb.Duc
     return con
 
 
+def strip_comments(sql: str) -> str:
+    """Drop ``--`` line comments: duckpgq's parser fails on queries whose comments hold ``->``."""
+    return re.sub(r"--[^\n]*", "", sql)
+
+
 def run_queries(con: duckdb.DuckDBPyConnection, names: list[str] | None = None) -> None:
     for path in sorted(QUERY_DIR.glob("*.sql")):
         if names and path.stem not in names:
             continue
         print(f"\n== {path.stem}")
-        con.sql(path.read_text()).show(max_rows=25, max_width=200)
+        con.sql(strip_comments(path.read_text())).show(max_rows=25, max_width=200)
 
 
 def main() -> None:
