@@ -2,7 +2,7 @@
 
 1. For every pattern in mentions/registry.py, run its Europe PMC queries
    (resultType=core) and land the paper records + which query found them.
-2. For open-access papers with a PMCID, fetch JATS full text (shared on-disk cache with the
+2. For papers with a PMCID, fetch JATS full text (shared on-disk cache with the
    pubsearch evidence pass) and extract identifier mentions for the patterns
    whose queries found that paper.
 3. Upsert one row per (paper, identifier) into raw.dataset_mentions.
@@ -16,11 +16,11 @@ from typing import Any
 import httpx
 from prefect import flow, get_run_logger
 
-from cfde_atlas_etl.flows.pubsearch_evidence import fetch_xml
+from cfde_atlas_etl.flows.pubsearch_evidence import CACHE_DIR
 from cfde_atlas_etl.mentions.extract import Mention, extract
 from cfde_atlas_etl.mentions.registry import BY_ID, PATTERNS
 from cfde_atlas_etl.sinks.dataset_mentions import upsert_hits, upsert_mentions, upsert_papers
-from cfde_atlas_etl.sources.epmc import search
+from cfde_atlas_etl.sources.epmc import BASE_URL, search
 
 CONCURRENCY = 10
 PAGE_SIZE = 500
@@ -40,6 +40,26 @@ async def collect(
     return papers, hits
 
 
+async def fetch_xml(
+    pmcid: str, client: httpx.AsyncClient, sem: asyncio.Semaphore
+) -> tuple[str | None, bool]:
+    """(xml_or_None, from_cache). One try, no retries: Europe PMC answers 404/500 for
+    records it has no JATS for (most non-open-access ones), and retrying those is slow."""
+    path = CACHE_DIR / f"{pmcid}.xml"
+    if path.exists() and path.stat().st_size:
+        return path.read_text(), True
+    async with sem:
+        try:
+            response = await client.get(f"{BASE_URL}/{pmcid}/fullTextXML")
+        except httpx.TransportError:
+            return None, False
+    if response.status_code != 200 or not response.text.strip():
+        return None, False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(response.text)
+    return response.text, False
+
+
 @flow(name="dataset-mentions")
 async def dataset_mentions(
     patterns: list[str] | None = None, *, limit: int | None = None
@@ -57,23 +77,18 @@ async def dataset_mentions(
         by_pmcid: dict[str, tuple[str | None, set[str]]] = {}
         for pid, _q, source, epmc_id in hits:
             r = papers[(source, epmc_id)]
-            # Europe PMC serves JATS only for the open-access subset; others 500.
-            if r.get("pmcid") and r.get("isOpenAccess") == "Y":
+            if r.get("pmcid"):
                 entry = by_pmcid.setdefault(r["pmcid"], (r.get("pmid"), set()))
                 entry[1].add(pid)
         pmcids = sorted(by_pmcid)[:limit]
-        logger.info("%d open-access papers with a PMCID", len(pmcids))
+        logger.info("%d papers with a PMCID", len(pmcids))
 
         counts = dict.fromkeys(("fetched", "cached", "no_fulltext", "with_mentions"), 0)
         rows: list[tuple[str, str | None, Mention]] = []
         sem = asyncio.Semaphore(CONCURRENCY)
 
         async def one(pmcid: str) -> None:
-            try:
-                xml, cached = await fetch_xml(pmcid, client, sem)
-            except httpx.HTTPError as exc:
-                logger.warning("%s: full text fetch failed: %s", pmcid, exc)
-                xml, cached = None, False
+            xml, cached = await fetch_xml(pmcid, client, sem)
             if xml is None:
                 counts["no_fulltext"] += 1
                 return
