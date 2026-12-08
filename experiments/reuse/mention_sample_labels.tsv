@@ -1,0 +1,46 @@
+program	accession	pmcid	section	label	seed_is_program_data	note
+4DN	GSE71156	PMC9637210	METHODS	secondary_analysis	plausible	ATAC-seq used to pick FRET-FISH probe targets
+4DN	GSE90994	PMC10018341	METHODS	secondary_analysis	plausible	mESC CTCF ChIP-seq downloaded
+4DN	GSE98671	PMC9474293	METHODS,TABLE	secondary_analysis	plausible	ChIP-exo reprocessed in own pipeline; also key-resources table
+GTEx	GSE40360	PMC10315586	SUPPL	secondary_analysis	no	listed among 20 methylation datasets analyzed; GTEx-funded lab deposit, not GTEx data
+GTEx	GSE50244	PMC8065166	METHODS	secondary_analysis	no	islet RNA-seq pooled for eQTL; not GTEx data
+GTEx	phs000424	PMC4634999	RESULTS	secondary_analysis	yes	allele ratios from GTEx RNA-seq
+GTEx	phs000424	PMC9103539	METHODS	secondary_analysis	yes	co-expression in GTEx whole blood
+GTEx	phs000424	PMC6715295	METHODS	secondary_analysis	yes	raw RNA-seq from dbGaP
+GTEx	phs000424	PMC11418948	METHODS	secondary_analysis	yes	eQTL lookup on GTEx portal (light use)
+HMP	PRJEB13680	PMC8895431	SUPPL,TABLE	secondary_analysis	plausible	16S meta-analysis input (Gevers RISK cohort)
+HMP	phs000228	PMC5075713	METHODS	secondary_analysis	yes	HMP clinical metadata via dbGaP request
+HMP	phs000228	PMC5717395	INTRO	deposit_statement	yes	data-availability line for HMP-A data (likely consortium authors)
+HuBMAP	GSE183276	PMC12700610	-	unclear	plausible	accession not in lake PMC passages
+HuBMAP	GSE199711	PMC13237231	METHODS,FIG	secondary_analysis	plausible	kidney snRNA-seq reanalyzed (KPMP/HuBMAP-linked deposit)
+HuBMAP	PRJNA730822	PMC9668749	CONCL	background_mention	no	HPRC pangenome BioProject; multi-funded paper, not HuBMAP data
+IDG	GSE86216	PMC10486366	TABLE	secondary_analysis	plausible	statin-response dataset in meta-analysis table
+IDG	GSE179625	PMC13226108	INTRO	background_mention	plausible	editorial summarizing another paper's analysis
+IDG	GSE77197	PMC7202966	-	unclear	plausible	paper not in lake PMC passages
+KOMP2	GSE100532	PMC8607296	METHODS	methods_benchmark	plausible	example dataset in a web-tool walkthrough
+KOMP2	GSE108384	PMC8105265	-	unclear	plausible	paper not in lake PMC passages
+KOMP2	GSE69484	PMC8074926	-	unclear	plausible	accession not in lake PMC passages
+Kids First	phs001420	PMC11838631	METHODS,SUPPL	secondary_analysis	yes	genotypes from 4 Kids First cohorts via portal
+Kids First	phs001714	PMC10635640	-	unclear	yes	accession not in lake PMC passages
+Kids First	phs002161	PMC9065433	DISCUSS	deposit_statement	yes	cohort PIs' own WGS (X01-sequenced); 'external' only because no KF grant in publink
+LINCS	GSE53697	PMC7068856	METHODS	secondary_analysis	no	AD brain RNA-seq; LINCS-funded lab deposit, not LINCS data
+LINCS	GSE92742	PMC10105488	-	unclear	yes	paper not in lake PMC passages
+LINCS	GSE92742	PMC6158883	METHODS	secondary_analysis	yes	CMap L1000 level-5 signatures
+Metabolomics	GSE138460	PMC11794516	METHODS	secondary_analysis	plausible	RNA-seq reprocessed; program-funded lab deposit, not MW data
+Metabolomics	GSE61839	PMC6399320	METHODS,SUPPL	secondary_analysis	plausible	GSEA on 4 GEO datasets
+Metabolomics	PRJNA445346	PMC7746778	TABLE	background_mention	plausible	review table of multi-omics studies
+MoTrPAC	GSE130646	PMC12790736	-	unclear	plausible	accession not in lake PMC passages
+MoTrPAC	GSE130646	PMC8663789	METHODS	secondary_analysis	plausible	human muscle scRNA-seq reference
+MoTrPAC	GSE138707	PMC11108788	METHODS,SUPPL	secondary_analysis	plausible	integrated muscle aging atlas input
+SCGE	GSE149363	PMC12611124	-	unclear	plausible	accession not in lake PMC passages
+SCGE	GSE156754	PMC11437285	METHODS,FIG	secondary_analysis	plausible	FASTQs downloaded, DE analysis
+SCGE	GSE219185	PMC12865855	-	unclear	plausible	accession not in lake PMC passages
+SPARC	10.26275/aqri-vyb4	PMC11698042	-	unclear	yes	DOI not in lake PMC passages (ref list / link href?)
+SPARC	10.26275/fbzm-3eii	PMC7306215	-	unclear	yes	paper in lake PMC but DOI absent from passage text
+SPARC	10.26275/zuwb-qnqk	PMC10999186	-	unclear	yes	DOI not in lake PMC passages
+SenNet	GSE190442	PMC9606807	TABLE	background_mention	plausible	review table of oligodendrocyte datasets
+SenNet	GSE213264	PMC12410143	-	unclear	plausible	paper not in lake PMC passages
+SenNet	GSE213264	PMC12096709	METHODS,SUPPL,REF	methods_benchmark	plausible	spatial CITE-seq used to benchmark a new method
+exRNA	GSE52601	PMC5509429	METHODS,TABLE	secondary_analysis	no	heart-failure microarray meta-analysis; not exRNA data
+exRNA	GSE52601	PMC9558819	ABSTRACT,METHODS,RESULTS	secondary_analysis	no	LVAD transcriptome reanalysis; not exRNA data
+exRNA	GSE64951	PMC6798046	TABLE,SUPPL	secondary_analysis	plausible	gastric cancer dataset in meta-analysis
