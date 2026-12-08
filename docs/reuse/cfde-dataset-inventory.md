@@ -1,6 +1,6 @@
 # CFDE dataset inventory in NIH repositories, and a first cut at reuse
 
-Worker B, CFDE data-reuse investigation, 2026-12-07. This document answers Q1 (which CFDE datasets sit in GEO, SRA, BioProject, dbGaP, plus DOIs and resource IDs). It also gives a first cut at Q2 (how papers mention them) and Q3 (co-use), using only pre-extracted link tables. There is no full-text scan yet; Worker A is benchmarking that.
+Worker B, CFDE data-reuse investigation, 2026-12-07. Version 2 adds the MDC Data Citation Corpus as a link source and stores raw internal/external facts, following the lead's decisions (items 2 and 4) of the same day. This document answers Q1 (which CFDE datasets sit in GEO, SRA, BioProject, dbGaP, plus DOIs and resource IDs). It also gives a first cut at Q2 (how papers mention them) and Q3 (co-use), using only pre-extracted link tables. There is no full-text scan yet; Worker A is benchmarking that.
 
 Everything below was computed read-only from `cfde_atlas_dev` (Postgres) and the shared lake. Numbers are verified unless marked *estimate*. The scripts are in `experiments/reuse/`, and the outputs are in `/data/davsean/tmp/reuse/` (1.7 MB).
 
@@ -12,12 +12,14 @@ Everything below was computed read-only from `cfde_atlas_dev` (Postgres) and the
   - **72,740** are DOIs or resource-specific IDs: 4DN files 54.5k, HuBMAP/SenNet/SPARC DOIs 13.4k, Metabolomics Workbench `ST` 4.2k, LINCS `LDG` 395, exRNA `EXR` 80, SCGE 80.
 - **The routes barely overlap.** C2M2 (r1) and repository-side paper links (r2_link) share only 17 accessions. C2M2 lists portal IDs and DOIs, while program-funded labs deposit in GEO/SRA under their own accessions. No single route is an inventory.
 - **No structured grant field exists in omicidx GEO/SRA/BioProject.** The BioProject `<Grant>` element is not loaded. Grant numbers in free text tie only 51 accessions to programs (r3_grant).
-- **Reuse (tier 1, Europe PMC OA annotations plus repository links)**: 3,552 papers (with a PMID; 8 more are PMC-only) mention a tier-1 seed.
-  - **2,536 are "external"**: no program grant, not the repository-linked paper, not CFDE-funded.
-  - **GTEx `phs000424` alone accounts for 1,135 of them.** Next are LINCS GSE92742 (CMap L1000, 106), 4DN GSE87112 (47), HuBMAP GSE164378 (29) and HMP PRJNA48479 (24).
-  - **External papers grew from 43/yr (2016) to about 330/yr (2021–2025).**
+- **Reuse links now come from 3 sources.** These are Europe PMC annotations, repository paper links, and the DataCite/MDC Data Citation Corpus v4.1 (added in v2). In total, 4,114 papers mention a tier-1 seed.
+  - **MDC overlaps Europe PMC heavily but adds 648 papers.** Its main contribution is 145 papers citing Metabolomics Workbench `ST` IDs, which Europe PMC doesn't annotate.
+  - **"External" is now derived from stored facts** (user decision 2). Each (paper, program) pair records its grant overlap, CFDE grants, repository link and OpenAlex author overlap.
+  - **External papers by rule**: **3,197** with no program grant (the default rule), 3,067 under v1 (also not the deposit paper and no CFDE grant), and **2,325** under the strict rule (also no author overlap with the program's small papers).
+  - **GTEx `phs000424` is about 40% of these**: 1,251 papers under the default rule and 945 under strict. Next are LINCS GSE92742 (124/115), GTEx-lab GSE33000 (103/98) and 4DN GSE87112 (60/44).
+  - **Trend**: external papers rose from about 30/yr in 2015 to a peak of 491/yr (default) or 372/yr (strict) in 2022, then about 330–400/yr.
 - **Hand-labeled sample**: 45 external mentions (24 secondary analysis, 2 methods/benchmark, 4 background, 2 deposit statements, 13 not locatable in `lake.pmc.passages`). Of the 32 with text, 6 attach to a GEO deposit that a program-funded lab made but that is not program data. Attribution through r2_link is the weak point, not the mention type.
-- **Co-use is rare in link tables.** 39 papers mention unambiguous tier-1 seeds from 2 programs, and 1 paper from 5. The top pair is 4DN+GTEx (18). Co-use with non-CFDE NIH data is common: 1,059 of ~2,536 external seed papers also cite a non-seed GEO series, and 96 cite a non-seed dbGaP study.
+- **Co-use is rare in link tables.** 46 papers mention unambiguous tier-1 seeds from 2 programs, and 1 paper from 5. The top pair is 4DN+GTEx (21). Co-use with non-CFDE NIH data is common: of 2,326 strict-external papers, 891 also cite a non-seed GEO series and 56 a non-seed dbGaP study.
 
 ## 1. What counts as a CFDE program
 
@@ -133,71 +135,128 @@ Each route finds a different population. C2M2 (r1) holds the portal and DOI laye
 
 ## 3. Q2: first cut of reuse from link tables
 
-Matching rules:
-- **Europe PMC annotations** (`lake.europepmc.annotations`, snapshot 2026-06-23), normalized: GSE upper case, `phs` without version, DOIs lower case, SRA from the `gen`/`metagenomics` databases.
-- **Repository links**: `lake.omicidx.publication_accession_linkage`.
+### Link sources (`seed_mentions.parquet`, column `src`)
 
-Each (paper, program, accession) pair gets one `mention_class`; the first match in this order wins:
-1. `own_program`
-2. `repo_linked`
-3. `cfde_funded`
-4. `other_program`
-5. `external`
+- **`epmc`**: `lake.europepmc.annotations` (snapshot 2026-06-23), normalized: GSE upper case, `phs` without version, DOIs lower case, SRA from the `gen`/`metagenomics` databases.
+- **`repo_link`**: `lake.omicidx.publication_accession_linkage`.
+- **`mdc`**: DataCite/MDC Data Citation Corpus v4.1 (`/data/davsean/data/data-citation-corpus/v4.1/`, CC0).
+  - IDs are normalized the same way (`mdc_route.py` → `mdc_matches.parquet`).
+  - Publication DOIs are mapped to PMIDs through `lake.icite.metadata`. 34,202 seed matches (12,222 publication DOIs); 163 rows (117 DOIs) have no PMID (`mdc_unmapped.parquet`), 108 of them bioRxiv/Research Square/protocols.io.
+  - MDC's own sources are `eupmc`, `czi` (CZI's model-based extraction) and `datacite`.
 
-Output: `seed_mentions.parquet` (columns `pmid, program, accession, accession_type, tier, pmcid, src, mention_class, year`).
+Tier-1 papers by source combination:
 
-### Tier-1 mentions, distinct papers
+| sources | papers | default-external |
+|---|---|---|
+| epmc + mdc | 1,675 | 1,546 |
+| epmc only | 1,077 | 1,026 |
+| repo_link only | 836 | 110 |
+| mdc only | 577 | 541 |
+| epmc + repo_link | 335 | 42 |
+| epmc + mdc + repo_link | 175 | 22 |
+| mdc + repo_link | 76 | 12 |
 
-| program | own_program | repo_linked | cfde_funded | other_program | external |
+What MDC adds, by program (tier-1 papers):
+
+| program | epmc | mdc | both | mdc only | epmc only |
 |---|---|---|---|---|---|
-| GTEx | 128 | 21 | 6 | 10 | **1,390** |
-| 4DN | 266 | 36 | 1 | 1 | 419 |
-| LINCS | 68 | 8 | 0 | 0 | 211 |
-| exRNA | 109 | 8 | 0 | 0 | 158 |
-| HuBMAP | 62 | 13 | 1 | 0 | 133 |
-| HMP | 42 | 5 | 0 | 0 | 80 |
-| Metabolomics | 76 | 16 | 0 | 0 | 52 |
-| SenNet | 49 | 7 | 0 | 0 | 40 |
-| Kids First | 5 | 0 | 1 | 0 | 36 |
-| IDG | 21 | 3 | 0 | 0 | 34 |
-| KOMP2 | 51 | 4 | 0 | 1 | 26 |
-| SPARC | 10 | 0 | 0 | 0 | 22 |
-| MoTrPAC | 17 | 2 | 0 | 0 | 17 |
-| SCGE | 35 | 2 | 0 | 0 | 16 |
-| Bridge2AI / GlyGen | 1 | 0 | 0 | 0 | 0 |
+| GTEx | 1,538 | 1,385 | 1,218 | 167 | 320 |
+| Metabolomics | 114 | 190 | 36 | **154** | 78 |
+| 4DN | 598 | 292 | 174 | 118 | 424 |
+| HMP | 98 | 167 | 85 | 82 | 13 |
+| LINCS | 268 | 145 | 98 | 47 | 170 |
+| exRNA | 249 | 149 | 118 | 31 | 131 |
+| HuBMAP | 170 | 40 | 30 | 10 | 140 |
+| all | 3,359 | 2,523 | 1,875 | 648 | 1,484 |
 
-Across all programs, 3,552 papers (with a PMID; 8 more are PMC-only) mention a tier-1 seed, and 2,536 of them are external. How each program is cited:
-- **GTEx is almost entirely `phs000424`**: 1,137 external papers, against 255 for its GEO-linked series.
-- **SPARC is the only program whose external mentions are DOIs** (22 papers).
-- **HuBMAP DOIs appear in only 4 papers in the annotations.** An earlier live Europe PMC search found 14. **SenNet DOIs appear in 1.**
-- **Metabolomics `ST`, LINCS `LDG`, 4DN `4DNFI`, exRNA `EXR` and Kids First `SD_` are not annotated by Europe PMC**, so they need Worker A's full-text scan.
+Notes on the sources:
+- **MDC is a large overlap but not a substitute.** It covers 56% of Europe PMC's tier-1 papers.
+- **MDC-only gains:**
+  - Metabolomics Workbench `ST` study IDs: 145 papers. Europe PMC doesn't mine `ST` IDs, so before MDC this resource had no ID-level reuse route.
+  - GTEx `phs000424`: 107 papers.
+  - HMP SRA samples: 64 papers.
+- **Europe PMC is still the bigger source** for GEO-heavy programs (4DN, HuBMAP, SenNet, LINCS).
 
-### Top tier-1 datasets by external papers
+### Internal vs external: raw facts, derived flag (user decision 2)
 
-| program | accession | external papers | years |
-|---|---|---|---|
-| GTEx | phs000424 | 1,135 | 2013–2026 |
-| LINCS | GSE92742 (CMap L1000 phase I) | 106 | 2018–2026 |
-| GTEx* | GSE33000 | 78 | 2014–2026 |
-| 4DN | GSE87112 | 47 | 2017–2026 |
-| HuBMAP | GSE164378 | 29 | 2022–2026 |
-| GTEx* | GSE50244 | 25 | 2016–2024 |
-| 4DN | GSE120508 | 24 | 2019–2026 |
-| HMP | PRJNA48479 | 24 | 2017–2025 |
-| 4DN | GSE112013 | 22 | 2020–2026 |
-| GTEx* | GSE36025 | 22 | 2013–2026 |
-| HMP | phs000228 | 20 | 2014–2026 |
+`facts.py` writes `paper_program_facts.parquet`, one row per (pmid, program) for every mention paper. Columns:
+- `program_grants`: program core projects on the paper (RePORTER publink).
+- `other_program_grants`
+- `cfde_core_projects`
+- `repo_linked`
+- OpenAlex author facts (`paper_authors.py`; 24,076 of 25,685 PMIDs found in OpenAlex; about 9 min):
+  - `n_authors`
+  - `author_overlap_n`: paper authors who also wrote another paper of the program.
+  - `author_overlap_n_small`: the same, counting only program papers with ≤30 authors, because consortium mega-papers otherwise make thousands of people "internal".
+  - `first_last_overlap`
+- `external_default` = no program grant.
 
-\* These are r2_link seeds: deposits by labs holding a GTEx-FOA grant, not GTEx consortium data. GSE50244 (Fadista islets) was confirmed in the sample. GSE33000 is likely the same case but is unchecked. The full top 25 is in `report.md`.
+`report.py <outdir> <rule>` derives the flag. The rules are:
+- **default**: no program grant (user default).
+- **v1**: default, plus not the paper the repository lists for that accession, plus no CFDE ecosystem or other-program grant. This is the first-cut rule.
+- **strict**: v1, plus `author_overlap_n_small = 0`.
+
+Among the 3,316 no-grant tier-1 pairs, 3,075 are in OpenAlex. Of those, 1,013 share an author with the program's papers, 860 share one with its small (≤30-author) papers, and 595 have that author in first or last position. Author IDs come from OpenAlex disambiguation, and errors there go both ways.
+
+### External papers per program, by rule (tier 1, distinct papers)
+
+| program | all mention papers | default | v1 | strict |
+|---|---|---|---|---|
+| GTEx | 1,719 | 1,583 | 1,546 | 1,185 |
+| 4DN | 805 | 536 | 499 | 329 |
+| LINCS | 326 | 256 | 248 | 229 |
+| Metabolomics | 294 | 208 | 192 | 123 |
+| exRNA | 300 | 190 | 182 | 163 |
+| HMP | 208 | 162 | 157 | 110 |
+| HuBMAP | 215 | 153 | 140 | 120 |
+| SenNet | 96 | 47 | 40 | 38 |
+| Kids First | 49 | 43 | 42 | 23 |
+| IDG | 61 | 39 | 36 | 28 |
+| KOMP2 | 87 | 36 | 32 | 24 |
+| SPARC | 36 | 25 | 25 | 9 |
+| MoTrPAC | 36 | 19 | 17 | 17 |
+| SCGE | 54 | 19 | 17 | 13 |
+| Bridge2AI / GlyGen | 1 | 0 | 0 | 0 |
+| **all (distinct)** | **4,114** | **3,197** | **3,067** | **2,325** |
+
+How the rules play out:
+- **Author overlap moves the most for SPARC, Kids First, 4DN and Metabolomics.** Those programs are mostly cited by their own community. For Kids First, this catches the data-generator problem found in the sample (phs002161).
+- **How each program is cited:**
+  - GTEx is almost entirely `phs000424`.
+  - SPARC is the only program reused by DOI.
+  - HuBMAP DOIs appear in 4 papers and SenNet DOIs in 1.
+  - LINCS `LDG`, 4DN `4DNFI`, exRNA `EXR` and Kids First `SD_` IDs appear in neither Europe PMC nor MDC, so they need Worker A's full-text scan.
+
+### Top tier-1 datasets by external papers (default / strict)
+
+| program | accession | default | strict | years |
+|---|---|---|---|---|
+| GTEx | phs000424 | 1,251 | 945 | 2013–2026 |
+| LINCS | GSE92742 (CMap L1000 phase I) | 124 | 115 | 2017–2026 |
+| GTEx* | GSE33000 | 103 | 98 | 2014–2026 |
+| 4DN | GSE87112 | 60 | 44 | 2017–2026 |
+| GTEx* | GSE50244 | 33 | 20 | 2014–2024 |
+| HuBMAP | GSE164378 | 33 | 29 | 2022–2026 |
+| GTEx* | GSE50398 | 30 | 22 | 2014–2025 |
+| 4DN | GSE120508 | 27 | 21 | 2019–2026 |
+| GTEx* | GSE36025 | 26 | 19 | 2013–2026 |
+| HMP | PRJNA48479 | 25 | 18 | 2017–2025 |
+| 4DN | GSE112013 | 25 | 22 | 2020–2026 |
+| HMP | phs000228 | 22 | — | 2012–2026 |
+
+\* These are r2_link seeds: deposits by labs holding a GTEx-FOA grant, not GTEx consortium data. GSE50244 (Fadista islets) was confirmed in the sample. The others are likely the same case but are unchecked. The full top-25 lists are in `report-default.md` and `report-strict.md`.
 
 ### Trend: external papers per year (tier 1)
 
 | year | 2015 | 2016 | 2017 | 2018 | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | 2025 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| excluding phs000424 | 12 | 24 | 35 | 66 | 103 | 138 | 165 | 171 | 191 | 196 | 209 |
-| GTEx phs000424 | 4 | 19 | 49 | 68 | 93 | 146 | 167 | 138 | 146 | 126 | 137 |
+| default, excl. phs000424 | 28 | 35 | 61 | 96 | 153 | 199 | 255 | 326 | 242 | 206 | 221 |
+| default, phs000424 | 4 | 20 | 51 | 74 | 102 | 161 | 195 | 168 | 161 | 128 | 145 |
+| strict, all | 14 | 27 | 71 | 118 | 153 | 243 | 327 | 372 | 310 | 269 | 284 |
 
-2026 is partial (126). Non-GTEx reuse is still rising. Mentions of GTEx by `phs` peaked in 2021. *Possibly* more papers now cite the GTEx portal or version instead of the phs; this is unverified.
+2026 is partial. Two patterns are unverified:
+- **The 2022 peak and the later dip** in non-GTEx reuse appeared only after MDC was added. With Europe PMC alone, the series kept rising (v1: 171 → 209 from 2022 to 2025). The dip is *possibly* a coverage artifact of MDC's CZI extraction rather than a real decline.
+- **GTEx citations by `phs`** peaked in 2021. *Possibly* more papers now cite the GTEx portal or version instead.
 
 ### Hand-labeled sample (45 external mentions)
 
@@ -239,21 +298,21 @@ A second, separate decision should check that the seed really is the program's d
 
 ## 4. Q3: co-use
 
-Seeds claimed by more than one program are dropped here: 240 tier-1 accessions, mostly GEO series from papers that cite both HuBMAP and SenNet grants.
+Seeds claimed by more than one program are dropped here: 240 tier-1 accessions, mostly GEO series from papers that cite both HuBMAP and SenNet grants. "External" below uses the strict rule.
 
-| papers mentioning unambiguous tier-1 seeds from | papers | of which no own/deposit mention |
-|---|---|---|
-| 1 program | 3,391 | 2,451 |
-| 2 programs | 39 | 36 |
-| 5 programs | 1 | 1 |
+| papers mentioning unambiguous tier-1 seeds from | papers | all mentions external (strict) | (default) |
+|---|---|---|---|
+| 1 program | 3,945 | 2,227 | 3,073 |
+| 2 programs | 46 | 30 | 44 |
+| 5 programs | 1 | 1 | 1 |
 
-Top pairs: 4DN+GTEx 18, GTEx+LINCS 4, GTEx+Kids First 3, 4DN+exRNA 3, GTEx+HuBMAP 2. The rest have 1 each.
+Top pairs (papers, strict-external): 4DN+GTEx 21 (15), GTEx+LINCS 5 (5), 4DN+exRNA 3 (2), GTEx+HuBMAP 3 (2), GTEx+Kids First 3 (0). The rest have 1 each.
 
-Co-use with non-CFDE NIH datasets (Europe PMC, same paper), among ~2,536 external seed papers (the report row says 2,537 because the PMC-only papers fall into one NULL-PMID group):
-- **1,059 also mention a non-seed GEO series.**
-- **96 mention a non-seed dbGaP study.** Top: phs000572 and phs000428 (6 each), phs001265 (5), phs000467 (5, with Kids First and GTEx).
+Co-use with non-CFDE NIH datasets (Europe PMC, same paper), among 2,326 strict-external seed papers:
+- **891 also mention a non-seed GEO series.** Under the default rule it is 1,160 of all 4,115 seed papers.
+- **56 mention a non-seed dbGaP study.** Top: phs000467, phs001648 and phs001265 (3 each).
 
-Every dbGaP co-use goes through GTEx, the only heavily phs-cited program. Cross-program co-use is close to invisible in link tables because most programs aren't cited by repository ID. Expect full-text name and portal matching to raise it a lot.
+Nearly every dbGaP co-use goes through GTEx, the only heavily phs-cited program. Cross-program co-use is close to invisible in link tables because most programs aren't cited by repository ID. Expect full-text name and portal matching to raise it a lot.
 
 ## 5. Coverage limits
 
@@ -273,16 +332,30 @@ OUT=/data/davsean/tmp/reuse
 cp $W/experiments/reuse/dbgap_flagship.tsv $OUT/      # or: python3 -I $W/experiments/reuse/dbgap_flagship.py > $OUT/dbgap_flagship.tsv
 cd ~/Documents/git/cdsci-lake
 CU_OPENALEX_LAKE_BACKEND=postgres uv run --with pyyaml python $W/experiments/reuse/build_seed.py $OUT   # ~2.5 min
-CU_OPENALEX_LAKE_BACKEND=postgres uv run python $W/experiments/reuse/mentions.py $OUT                  # ~1.5 min
+uv run --with duckdb python $W/experiments/reuse/mdc_route.py $OUT                                     # <1 min, local MDC parquet
+CU_OPENALEX_LAKE_BACKEND=postgres uv run python $W/experiments/reuse/mentions.py $OUT                  # ~1 min
+CU_OPENALEX_LAKE_BACKEND=postgres uv run python $W/experiments/reuse/paper_authors.py $OUT             # ~9 min
+CU_OPENALEX_LAKE_BACKEND=postgres uv run python $W/experiments/reuse/facts.py $OUT                     # seconds
 CU_OPENALEX_LAKE_BACKEND=postgres uv run python $W/experiments/reuse/sample_passages.py $OUT 3         # ~18 min
-uv run --with duckdb python $W/experiments/reuse/report.py $OUT > $OUT/report.md                     # all tables above
+for r in default v1 strict; do uv run --with duckdb python $W/experiments/reuse/report.py $OUT $r > $OUT/report-$r.md; done
 ```
 
-The dbGaP name search was run on 2026-12-07; NCBI results can drift. Outputs in `/data/davsean/tmp/reuse/`: `cfde_dataset_seed`, `program_grants`, `program_pmids`, `cfde_pmids`, `seed_mentions`, `paper_nonseed`, `mention_sample_passages` (all `.parquet`), plus `report.md`, `sample.txt` and `dbgap_flagship.tsv`. Scratch scripts are in `scratch/`.
+The dbGaP name search was run on 2026-12-07, and NCBI results can drift. The hand-labeled sample was drawn under the v1 rule before MDC was added. A re-run of `sample_passages.py` now draws from the MDC-augmented mentions, so its sample will differ.
+
+Outputs in `/data/davsean/tmp/reuse/`:
+- Parquet: `cfde_dataset_seed`, `program_grants`, `program_pmids`, `cfde_pmids`, `mdc_matches`, `mdc_unmapped`, `seed_mentions`, `paper_authors`, `paper_program_facts`, `paper_nonseed`, `mention_sample_passages`.
+- `report-{default,v1,strict}.md`, `sample.txt`, `dbgap_flagship.tsv`.
+- Scratch scripts in `scratch/`.
+
+**Shaping for cdsci-lake (decision 4).** Each step is a single SQL statement over named inputs and could become a `transform/models/<schema>/<table>.sql` model. Two are corpus-wide and belong in the lake:
+- `mdc_route` without the seed join, as `mdc.citations`.
+- `paper_authors`, already an OpenAlex view.
+
+The CFDE-specific steps (`build_seed`, `facts`) would be what cfde-atlas-etl pulls.
 
 ## Open questions
 
-1. Should "own" also include consortium membership, through author overlap with repository submitters or contacts? Without it, Kids First and HMP "external" counts include data generators.
+1. Which external rule is the headline? Default (no program grant) is the user decision. Strict (v1 plus no author overlap with the program's ≤30-author papers) is closer to "someone else reused it" and is 27% lower. The 30-author cutoff and the first/last-author variant are still choices to make.
 2. Should r2_link seeds be promoted to "program dataset" only after a check, either the second classifier decision above or a manual pass? Or should we report flagship-only numbers (C2M2 + dbGaP + named series) as the headline?
 3. Should HMP's r3_name BioProjects (about 1.6k "Human Microbiome Project" reference genomes) be promoted to tier 1?
 4. Would someone add BioProject `<Grant>` and GEO grant text to omicidx, so the repository-side grant route becomes real?

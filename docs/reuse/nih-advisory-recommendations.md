@@ -402,7 +402,7 @@ Common Fund program publication pages (CFDE page shown):
 - **Science of Science WG vote (Sept 2026):** minutes not yet posted. Treat Rec 12 as a WG recommendation presented to Council, not as Council-accepted.
 - **PPST documentation:** no public description found. Its shape is known only from the Eval team's template, handled in D1.
 - **Not reviewed:** the NIH Public Access Policy (2024), NLM strategic plan, the ACD AI WG, and IC-level (e.g., NHGRI) data-resource evaluations. These might add more hooks but are outside the CF/CoC chain.
-- **CFDE ICC (CFDE CONNECT) evaluation-core metrics:** not retrieved. Worth asking the ICC whether a data-reuse metric is already in its annual report before we pitch ours as new.
+- **CFDE ICC evaluation-core metrics:** this work is done by the ICC evaluation team itself (section 5), so it extends the team's existing metrics rather than proposing an outside measure. The team's current metric set isn't summarized here.
 
 ---
 

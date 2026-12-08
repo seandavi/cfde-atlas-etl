@@ -1,6 +1,13 @@
 """Print the markdown tables used in docs/reuse/cfde-dataset-inventory.md.
 
-  uv run --with duckdb python report.py [outdir]
+  uv run --with duckdb python report.py [outdir] [rule]
+
+rule picks what "external" means in the detailed tables (all three are in the
+first table either way); every rule is a filter on paper_program_facts:
+  default  no RePORTER grant from the program (user default, 2026-12-07)
+  v1       default + not the repository-linked paper + no CFDE ecosystem or
+           other-program grant (the first-cut rule)
+  strict   v1 + no author overlap with the program's <=30-author papers
 Reads only the parquet outputs of build_seed.py / mentions.py.
 """
 
@@ -9,9 +16,23 @@ import sys
 import duckdb
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "/data/davsean/tmp/reuse"
+RULE = sys.argv[2] if len(sys.argv) > 2 else "default"
+assert RULE in ("default", "v1", "strict"), RULE
 con = duckdb.connect()
-for t in ("cfde_dataset_seed", "seed_mentions", "paper_nonseed", "program_grants", "program_pmids"):
+for t in ("cfde_dataset_seed", "paper_nonseed", "program_grants", "program_pmids", "paper_program_facts"):
     con.sql(f"create view {t} as select * from '{OUT}/{t}.parquet'")
+# Derived classes from raw facts. mention_class keeps the first-cut precedence
+# (descriptive); ext_* are the external rules; ext is the chosen one.
+con.sql(f"""create view sm0 as select m.*,
+  case when len(f.program_grants) > 0 then 'own_program' when m.repo_linked then 'repo_linked'
+       when len(f.cfde_core_projects) > 0 then 'cfde_funded' when len(f.other_program_grants) > 0 then 'other_program'
+       else 'external' end mention_class,
+  f.external_default ext_default,
+  f.external_default and not m.repo_linked and len(f.cfde_core_projects) = 0 and len(f.other_program_grants) = 0 ext_v1,
+  f.external_default and not m.repo_linked and len(f.cfde_core_projects) = 0 and len(f.other_program_grants) = 0
+    and f.author_overlap_n_small = 0 ext_strict
+from '{OUT}/seed_mentions.parquet' m left join paper_program_facts f using (pmid, program)""")
+con.sql(f"create view seed_mentions as select *, coalesce(ext_{RULE}, true) ext from sm0")  # null facts = no pmid
 con.sql("""create view seed as select program, accession, accession_type, repository, min(tier) tier,
   string_agg(distinct route, '+' order by route) routes from cfde_dataset_seed where not excluded group by all""")
 con.sql("create view m1 as select * from seed_mentions where tier = 1")
@@ -40,6 +61,30 @@ show("Program grant sets", """select program, count(*) grants,
   (select count(distinct pmid) from program_pmids p where p.program = g.program) papers
   from program_grants g group by 1 order by 1""")
 
+show(f"External rules compared (tier 1, distinct papers; detailed tables below use rule = {RULE})", """
+select program, count(distinct pmid) all_papers,
+  count(distinct pmid) filter (where ext_default) ext_default, count(distinct pmid) filter (where ext_v1) ext_v1,
+  count(distinct pmid) filter (where ext_strict) ext_strict
+from m1 group by rollup (program) order by program nulls last""")
+
+show("Author-overlap facts on no-program-grant tier-1 (paper, program) pairs", """
+with x as (select distinct m.pmid, m.program from m1 m where ext_default and pmid is not null)
+select count(*) pairs, count(f.n_authors) in_openalex,
+  count(*) filter (where f.author_overlap_n > 0) any_overlap,
+  count(*) filter (where f.author_overlap_n_small > 0) overlap_small_papers,
+  count(*) filter (where f.first_last_overlap) first_or_last_overlap
+from x join paper_program_facts f using (pmid, program)""")
+
+show("Link-source overlap, tier 1 (distinct papers by source combination)", """
+select src, count(distinct pmid) papers, count(distinct pmid) filter (where ext) ext_papers
+from m1 group by 1 order by 2 desc""")
+
+show("MDC added vs Europe PMC, tier 1, by program (distinct papers)", """
+with p as (select program, pmid, bool_or(src like '%epmc%') e, bool_or(src like '%mdc%') d from m1 group by all)
+select program, count(*) filter (where e) epmc, count(*) filter (where d) mdc, count(*) filter (where e and d) both_,
+  count(*) filter (where d and not e) mdc_only, count(*) filter (where e and not d) epmc_only
+from p group by rollup (program) order by program nulls last""")
+
 show("Seed accessions by program x repository x route (distinct accessions; excluded seeds dropped)", """
 pivot (select program, repository, accession, route from cfde_dataset_seed where not excluded)
 on route using count(distinct accession) group by program, repository order by program, repository""")
@@ -65,20 +110,20 @@ pivot (select program, mention_class, pmid from m1) on mention_class using count
 show("Tier-1 seeds with >=1 external paper, per program", """
 select s.program, count(distinct s.accession) tier1_seeds,
   count(distinct m.accession) filter (where m.pmid is not null) mentioned_any,
-  count(distinct m.accession) filter (where m.mention_class = 'external') mentioned_external,
-  count(distinct m.pmid) filter (where m.mention_class = 'external') external_papers
+  count(distinct m.accession) filter (where m.ext) mentioned_external,
+  count(distinct m.pmid) filter (where m.ext) external_papers
 from (select * from seed where tier = 1) s left join m1 m using (program, accession) group by 1 order by external_papers desc""")
 
 show("Top 25 tier-1 datasets by external papers", """
 select program, accession, accession_type, count(distinct pmid) external_papers,
   min(year) first_year, max(year) last_year
-from m1 where mention_class = 'external' group by all order by external_papers desc limit 25""")
+from m1 where ext group by all order by external_papers desc limit 25""")
 
 show("External papers per year (tier 1, all programs; GTEx phs000424 shown separately)", """
 select year, count(distinct pmid) filter (where accession <> 'phs000424') excl_gtex_phs,
   count(distinct pmid) filter (where accession = 'phs000424') gtex_phs000424,
   count(distinct pmid) all_external
-from m1 where mention_class = 'external' and year >= 2010 group by 1 order by 1""")
+from m1 where ext and year >= 2010 group by 1 order by 1""")
 
 show("Tier-2 (candidate) mentions by class, distinct papers", """
 select mention_class, count(distinct pmid) papers, count(distinct accession) accessions
@@ -88,19 +133,19 @@ show("Tier-1 accessions attributed to >1 program (excluded from co-use)", """
 select count(*) accessions from (select accession from seed where tier = 1 group by 1 having count(distinct program) > 1)""")
 
 show("Q3 co-use: papers mentioning unambiguous tier-1 seeds from >=2 programs", """
-with p as (select pmid, count(distinct program) n, bool_or(mention_class in ('own_program','repo_linked')) any_own from m1u group by 1)
-select n n_programs, count(*) papers, count(*) filter (where not any_own) papers_without_own_or_deposit from p group by 1 order by 1""")
+with p as (select pmid, count(distinct program) n, bool_or(not ext) any_own from m1u group by 1)
+select n n_programs, count(*) papers, count(*) filter (where not any_own) papers_all_external from p group by 1 order by 1""")
 
 show("Q3 top program pairs in the same paper (unambiguous tier-1 seeds)", """
 with p as (select distinct pmid, program from m1u),
-own as (select distinct pmid from m1u where mention_class in ('own_program','repo_linked'))
+own as (select distinct pmid from m1u where not ext)
 select a.program, b.program program_b, count(*) papers,
-  count(*) filter (where pmid not in (select pmid from own)) papers_without_own_or_deposit
+  count(*) filter (where pmid not in (select pmid from own)) papers_all_external
 from p a join p b using (pmid) where a.program < b.program
 group by all order by papers desc limit 15""")
 
 show("Q3 tier-1 seed papers that also mention non-CFDE NIH datasets", """
-with p as (select pmid, bool_or(mention_class = 'external') ext from m1 group by 1),
+with p as (select pmid, bool_or(ext) ext from m1 group by 1),
 n as (select pmid, bool_or(database = 'dbgap') phs, bool_or(database = 'geo') gse from paper_nonseed group by 1)
 select count(*) seed_papers, count(*) filter (where n.phs) with_other_dbgap, count(*) filter (where n.gse) with_other_gse,
   count(*) filter (where p.ext) external_seed_papers,
@@ -109,5 +154,5 @@ from p left join n using (pmid)""")
 
 show("Q3 top non-CFDE dbGaP studies co-mentioned with a tier-1 seed (external papers)", """
 select n.acc phs, count(distinct n.pmid) papers, string_agg(distinct m.program, ', ') with_programs
-from paper_nonseed n join m1 m using (pmid) where n.database = 'dbgap' and m.mention_class = 'external'
+from paper_nonseed n join m1 m using (pmid) where n.database = 'dbgap' and m.ext
 group by 1 order by 2 desc limit 15""")

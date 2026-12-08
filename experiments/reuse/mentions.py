@@ -1,21 +1,20 @@
-"""First cut of reuse (Q2) and co-use (Q3) from pre-extracted link tables.
+"""Seed mentions (Q2/Q3) from pre-extracted link tables. Raw facts only;
+internal/external is derived later (facts.py, report.py).
 
-Run after build_seed.py, from ~/Documents/git/cdsci-lake:
+Run after build_seed.py and mdc_route.py, from ~/Documents/git/cdsci-lake:
   CU_OPENALEX_LAKE_BACKEND=postgres uv run python <worktree>/experiments/reuse/mentions.py [outdir]
 
-Inputs (outdir): cfde_dataset_seed, program_pmids, cfde_pmids parquet.
+Link sources (src column, '+'-joined when several agree):
+  epmc       lake.europepmc.annotations (Europe PMC text-mined accessions, OA subset)
+  repo_link  lake.omicidx.publication_accession_linkage (repository lists the paper)
+  mdc        DataCite/MDC Data Citation Corpus v4.1 (mdc_matches.parquet; DOI->PMID via icite)
+
 Outputs (outdir):
-  seed_mentions.parquet  one row per (pmid, program, accession) mention, with
-                         src (epmc|repo_link), tier, mention_class, year
+  seed_mentions.parquet  pmid, program, accession, accession_type, tier, pmcid, src,
+                         repo_linked (repository lists this paper for this accession), year
   paper_nonseed.parquet  per paper with >=1 tier-1 mention: non-seed dbGaP/GEO
                          accessions Europe PMC found in the same paper (Q3)
-
-mention_class, first match wins:
-  own_program     paper funded by a grant of the seed's program (RePORTER publink)
-  repo_linked     repository lists the paper for this accession (omicidx linkage)
-  cfde_funded     paper funded by a CFDE ecosystem grant (analytics.publications)
-  other_program   paper funded by a different CFDE program's grant
-  external        none of the above
+  mdc_unmapped.parquet   MDC matches whose publication DOI has no PMID in iCite
 """
 
 import sys
@@ -24,12 +23,12 @@ from cdsci.lake import lake_connect
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "/data/davsean/tmp/reuse"
 con = lake_connect(read_only=True)
-for t in ("cfde_dataset_seed", "program_pmids", "cfde_pmids"):
+for t in ("cfde_dataset_seed", "mdc_matches"):
     con.sql(f"create temp view {t} as select * from '{OUT}/{t}.parquet'")
 
 # One row per seed accession; tier = best tier over its routes.
 con.sql("""create temp table seed as
-  select program, accession, accession_type, min(tier) tier, string_agg(distinct route, '+' order by route) routes
+  select program, accession, accession_type, min(tier) tier
   from cfde_dataset_seed where not excluded group by all""")
 
 # Europe PMC annotation keys normalized to the seed's accession form.
@@ -41,6 +40,14 @@ con.sql("""create temp table ann as
   from lake.europepmc.annotations
   where database in ('geo','bioproject','dbgap','gen','metagenomics','doi','ega','arrayexpress')""")
 
+# MDC publication DOI -> PMID (iCite).
+con.sql("create temp table mdc_dois as select distinct pub_doi from mdc_matches")
+con.sql("""create temp table doi2pmid as
+  select lower(i.doi) pub_doi, min(i.pmid) pmid from lake.icite.metadata i
+  where lower(i.doi) in (select pub_doi from mdc_dois) group by 1""")
+con.sql(f"""COPY (select m.* from mdc_matches m anti join doi2pmid d using (pub_doi))
+  TO '{OUT}/mdc_unmapped.parquet' (FORMAT parquet)""")
+
 con.sql("""create temp table m as
 with e as (
   select distinct a.pmid, a.pmcid, s.program, s.accession, s.accession_type, s.tier, 'epmc' AS src
@@ -51,34 +58,30 @@ with e as (
    and (s.accession_type not in ('sra_study','sra_sample','sra_run') or a.database in ('gen','metagenomics'))),
 l as (
   select distinct l.pmid, null::varchar pmcid, s.program, s.accession, s.accession_type, s.tier, 'repo_link' AS src
-  from seed s join lake.omicidx.publication_accession_linkage l on l.accession = s.accession)
+  from seed s join lake.omicidx.publication_accession_linkage l on l.accession = s.accession),
+d as (
+  select distinct d.pmid, null::varchar pmcid, x.program, x.accession, x.accession_type, x.tier, 'mdc' AS src
+  from mdc_matches x join doi2pmid d using (pub_doi))
 select pmid, program, accession, any_value(accession_type) accession_type, min(tier) tier,
        max(pmcid) pmcid, string_agg(distinct src, '+' order by src) AS src
-from (select * from e union all select * from l) group by pmid, program, accession""")
+from (select * from e union all select * from l union all select * from d) group by pmid, program, accession""")
 
-con.sql(f"""create temp table seed_mentions as
-select m.*,
-  case when op.pmid is not null then 'own_program'
-       when rl.pmid is not null then 'repo_linked'
-       when cf.pmid is not null then 'cfde_funded'
-       when xp.pmid is not null then 'other_program'
-       else 'external' end mention_class,
-  i.year
+con.sql(f"""COPY (
+select m.*, rl.pmid is not null repo_linked, i.year
 from m
-left join (select distinct program, pmid from program_pmids) op on op.pmid = m.pmid and op.program = m.program
-left join (select distinct pmid, accession from lake.omicidx.publication_accession_linkage) rl on rl.pmid = m.pmid and rl.accession = m.accession
-left join (select distinct pmid from cfde_pmids) cf on cf.pmid = m.pmid
-left join (select distinct pmid from program_pmids) xp on xp.pmid = m.pmid
-left join (select pmid, any_value(year) AS year from lake.icite.metadata group by 1) i on i.pmid = m.pmid""")
-con.sql(f"COPY seed_mentions TO '{OUT}/seed_mentions.parquet' (FORMAT parquet)")
+left join (select distinct pmid, accession from lake.omicidx.publication_accession_linkage) rl
+  on rl.pmid = m.pmid and rl.accession = m.accession
+left join (select pmid, any_value(year) AS year from lake.icite.metadata group by 1) i on i.pmid = m.pmid
+) TO '{OUT}/seed_mentions.parquet' (FORMAT parquet)""")
 
 # Q3: non-seed NIH datasets (dbGaP phs, GEO GSE) in papers that mention a tier-1 seed.
 con.sql(f"""COPY (
-  with p as (select distinct pmid from seed_mentions where tier = 1),
+  with p as (select distinct pmid from '{OUT}/seed_mentions.parquet' where tier = 1),
   seedacc as (select distinct accession from seed)
   select distinct a.pmid, a.database, a.acc
   from ann a join p using (pmid)
   where ((a.database = 'dbgap' and a.acc is not null and a.acc <> '') or (a.database = 'geo' and regexp_matches(a.acc, '^GSE\\d+$')))
     and a.acc not in (select accession from seedacc)
 ) TO '{OUT}/paper_nonseed.parquet' (FORMAT parquet)""")
-print(con.sql("select tier, mention_class, count(*) n, count(distinct pmid) papers from seed_mentions group by all order by 1, 2").fetchall())
+print(con.sql(f"select tier, src, count(*) n, count(distinct pmid) papers from '{OUT}/seed_mentions.parquet' group by all order by 1, 2").fetchall())
+print("mdc unmapped rows", con.sql(f"select count(*) from '{OUT}/mdc_unmapped.parquet'").fetchone()[0])
