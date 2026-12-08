@@ -1,0 +1,105 @@
+"""Prefect flow: CFDE dataset identifier mentions in Europe PMC (#86).
+
+1. For every pattern in mentions/registry.py, run its Europe PMC queries
+   (resultType=core) and land the paper records + which query found them.
+2. For papers with a PMCID, fetch JATS full text (shared on-disk cache with the
+   pubsearch evidence pass) and extract identifier mentions for the patterns
+   whose queries found that paper.
+3. Upsert one row per (paper, identifier) into raw.dataset_mentions.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from typing import Any
+
+import httpx
+from prefect import flow, get_run_logger
+
+from cfde_atlas_etl.flows.pubsearch_evidence import fetch_xml
+from cfde_atlas_etl.mentions.extract import Mention, extract
+from cfde_atlas_etl.mentions.registry import BY_ID, PATTERNS
+from cfde_atlas_etl.sinks.dataset_mentions import upsert_hits, upsert_mentions, upsert_papers
+from cfde_atlas_etl.sources.epmc import search
+
+CONCURRENCY = 6
+PAGE_SIZE = 500
+
+
+async def collect(
+    client: httpx.AsyncClient, pattern_ids: list[str]
+) -> tuple[dict[tuple[str, str], dict[str, Any]], list[tuple[str, str, str, str]]]:
+    papers: dict[tuple[str, str], dict[str, Any]] = {}
+    hits: list[tuple[str, str, str, str]] = []
+    for pid in pattern_ids:
+        for q in BY_ID[pid].queries:
+            async for r in search(q, page_size=PAGE_SIZE, result_type="core", client=client):
+                key = (r["source"], str(r["id"]))
+                papers[key] = r
+                hits.append((pid, q, *key))
+    return papers, hits
+
+
+@flow(name="dataset-mentions")
+async def dataset_mentions(
+    patterns: list[str] | None = None, *, limit: int | None = None
+) -> dict[str, int]:
+    logger = get_run_logger()
+    pattern_ids = patterns or [p.pattern_id for p in PATTERNS]
+
+    async with httpx.AsyncClient(timeout=120.0) as client:
+        papers, hits = await collect(client, pattern_ids)
+        logger.info("%d Europe PMC records from %d query hits", len(papers), len(hits))
+        await upsert_papers(list(papers.values()))
+        await upsert_hits(hits)
+
+        # pmcid -> (pmid, patterns that found it)
+        by_pmcid: dict[str, tuple[str | None, set[str]]] = {}
+        for pid, _q, source, epmc_id in hits:
+            r = papers[(source, epmc_id)]
+            if r.get("pmcid"):
+                entry = by_pmcid.setdefault(r["pmcid"], (r.get("pmid"), set()))
+                entry[1].add(pid)
+        pmcids = sorted(by_pmcid)[:limit]
+        logger.info("%d papers with a PMCID", len(pmcids))
+
+        counts = dict.fromkeys(("fetched", "cached", "no_fulltext", "with_mentions"), 0)
+        rows: list[tuple[str, str | None, Mention]] = []
+        sem = asyncio.Semaphore(CONCURRENCY)
+
+        async def one(pmcid: str) -> None:
+            try:
+                xml, cached = await fetch_xml(pmcid, client, sem)
+            except httpx.HTTPError as exc:
+                logger.warning("%s: full text fetch failed: %s", pmcid, exc)
+                xml, cached = None, False
+            if xml is None:
+                counts["no_fulltext"] += 1
+                return
+            counts["cached" if cached else "fetched"] += 1
+            pmid, pids = by_pmcid[pmcid]
+            try:
+                found = extract(xml, [BY_ID[p] for p in sorted(pids)])
+            except Exception as exc:  # malformed JATS
+                logger.warning("%s: extraction failed: %s", pmcid, exc)
+                return
+            if found:
+                counts["with_mentions"] += 1
+            rows.extend((pmcid, pmid, m) for m in found)
+
+        await asyncio.gather(*(one(p) for p in pmcids))
+
+    counts["papers"] = len(papers)
+    counts["mentions"] = await upsert_mentions(rows)
+    logger.info("dataset_mentions done: %s", counts)
+    return counts
+
+
+if __name__ == "__main__":
+    import argparse
+
+    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    p.add_argument("--pattern", action="append", choices=sorted(BY_ID), default=None)
+    p.add_argument("--limit", type=int, default=None)
+    a = p.parse_args()
+    print(asyncio.run(dataset_mentions(a.pattern, limit=a.limit)))
