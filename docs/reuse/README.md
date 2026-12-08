@@ -1,6 +1,6 @@
 # CFDE data reuse — investigation (December 2026)
 
-Goal: measure reuse of data produced by Common Fund **data coordinating centers / data producers** (CFDE), for the CFDE program office and Council of Councils, and possibly a paper.
+Goal (CFDE Integration and Coordination Center evaluation team): measure reuse of data produced by Common Fund **data coordinating centers / data producers** (CFDE), for the CFDE program office and Council of Councils, and possibly a paper.
 
 Questions:
 1. Which CFDE datasets are in NIH repositories (GEO, SRA, BioProject, dbGaP), or carry DOIs or portal IDs?
@@ -20,6 +20,7 @@ Questions:
 - Its Rec 7.1 asks for "tracking publications for data repositories akin to RePORTER grant tracking".
 - The CFDE Phase 2 concept's success metric: "growth in the number of investigators using CF data and resources".
 - The Science of Science working group (August 2026), Rec 12: "using new tools that can generate data usage statistics … by employing validated LLMs to mine scientific publications."
+- The ICC funding notice (RFA-RM-23-002) charges the Evaluation Core to "establish evaluation metrics that can be used to monitor progress against CFDE programmatic goals" with "automated methods for collecting metrics" and an annual report. Reuse metrics from this pipeline are automated and re-runnable, so they can go straight into that report.
 - No published, method-documented reuse count exists for any CFDE dataset. Program publication pages list grant acknowledgments, which miss data users.
 
 ## Findings so far
@@ -70,4 +71,3 @@ DuckDB over a local zstd parquet copy of `pmc.passages` (89 GB). Accession scans
 - Should the ~1.6k "Human Microbiome Project reference genome" BioProjects count as HMP datasets?
 - Should grant fields from BioProject and GEO be added to the lake's repository tables, so the grant route works?
 - Name matching: exact-case rules for ambiguous acronyms (TARGET, ENCODE, SPARC, HMP) plus review.
-- Ask the CFDE coordinating center's evaluation team what it already measures.
