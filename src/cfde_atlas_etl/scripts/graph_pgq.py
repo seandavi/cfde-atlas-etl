@@ -64,7 +64,7 @@ CREATE OR REPLACE TABLE hosted_by AS
 """
 
 GRAPH_SQL = """
-CREATE OR REPLACE PROPERTY GRAPH cfde
+CREATE PROPERTY GRAPH cfde
 VERTEX TABLES (
     paper, grant_ LABEL grant_, dataset, resource, person, org
 )
