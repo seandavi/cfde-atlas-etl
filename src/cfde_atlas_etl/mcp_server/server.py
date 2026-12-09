@@ -69,7 +69,8 @@ def db() -> Database:
 async def _lifespan(_server: MCPServer) -> AsyncIterator[None]:
     global _db
     if _db is None:
-        url = os.environ.get("MCP_DATABASE_URL") or os.environ["DATABASE_URL"]
+        # Never fall back to DATABASE_URL: that is the ETL owner role, not the read-only one.
+        url = os.environ["MCP_DATABASE_URL"]
         _db = Database(url)
     try:
         yield None
@@ -294,13 +295,16 @@ def graph_neighbors(
 
 
 MAX_FRONTIER = 20_000
+MAX_EDGES = 60_000
 
 
-def _expand(frontier: set[str], kinds: list[str] | None) -> list[dict[str, Any]]:
+def _expand(frontier: set[str], kinds: list[str] | None, budget: int) -> list[dict[str, Any]]:
+    """Edges touching the frontier, at most `budget` + 1 (one extra signals the cap)."""
     return db().fetch(
         "SELECT src, dst, kind FROM graph.edges "
-        "WHERE (src = ANY(%(f)s) OR dst = ANY(%(f)s)) AND (%(k)s::text[] IS NULL OR kind = ANY(%(k)s))",
-        {"f": list(frontier), "k": kinds},
+        "WHERE (src = ANY(%(f)s) OR dst = ANY(%(f)s)) AND (%(k)s::text[] IS NULL OR kind = ANY(%(k)s)) "
+        "LIMIT %(lim)s",
+        {"f": list(frontier), "k": kinds, "lim": budget + 1},
     )
 
 
@@ -309,16 +313,22 @@ def shortest_paths(
     dst: str,
     max_hops: int,
     kinds: list[str] | None,
-    expand: Callable[[set[str], list[str] | None], list[dict[str, Any]]] = _expand,
+    expand: Callable[[set[str], list[str] | None, int], list[dict[str, Any]]] = _expand,
     max_paths: int = 10,
-) -> tuple[list[list[str]], dict[tuple[str, str], str], bool]:
-    """Bidirectional BFS over undirected edges. Returns (paths, edge kinds, capped)."""
+    max_edges: int = MAX_EDGES,
+) -> tuple[list[list[str]], dict[tuple[str, str], str], bool, bool]:
+    """Bidirectional BFS over undirected edges.
+
+    Returns (paths, edge kinds, search_capped, paths_truncated). search_capped means the edge or
+    frontier budget ran out before a meet, so a longer search might still find a path.
+    """
     if src == dst:
-        return [[src]], {}, False
+        return [[src]], {}, False, False
     parents: list[dict[str, set[str]]] = [{src: set()}, {dst: set()}]
     frontiers: list[set[str]] = [{src}, {dst}]
     edge_kind: dict[tuple[str, str], str] = {}
     capped = False
+    edges_seen = 0
     meet: set[str] = set()
     for _ in range(max_hops):
         side = 0 if len(frontiers[0]) <= len(frontiers[1]) else 1
@@ -327,8 +337,14 @@ def shortest_paths(
         if len(frontiers[side]) > MAX_FRONTIER:
             capped = True
             break
+        budget = max_edges - edges_seen
+        batch = expand(frontiers[side], kinds, budget)
+        if len(batch) > budget:
+            capped = True
+            break
+        edges_seen += len(batch)
         nxt: set[str] = set()
-        for e in expand(frontiers[side], kinds):
+        for e in batch:
             for a, b in ((e["src"], e["dst"]), (e["dst"], e["src"])):
                 if a in frontiers[side] and b not in parents[side]:
                     nxt.add(b)
@@ -341,7 +357,7 @@ def shortest_paths(
         if meet:
             break
     if not meet:
-        return [], edge_kind, capped
+        return [], edge_kind, capped, False
 
     def walk(node: str, side: int) -> Iterator[list[str]]:
         ps = parents[side][node]
@@ -356,10 +372,10 @@ def shortest_paths(
     for m in sorted(meet):
         for left in walk(m, 0):
             for right in walk(m, 1):
+                if len(paths) == max_paths:
+                    return paths, edge_kind, capped, True
                 paths.append(left + list(reversed(right))[1:])
-                if len(paths) >= max_paths:
-                    return paths, edge_kind, capped
-    return paths, edge_kind, capped
+    return paths, edge_kind, capped, False
 
 
 @mcp.tool(annotations=READ_ONLY)
@@ -373,9 +389,20 @@ def graph_paths(
     ] = None,
 ) -> dict[str, Any]:
     """Shortest connections between two nodes (edges treated as undirected), up to 10 paths.
+    search_capped=true means the search hit its edge budget before finding a path (a path may
+    still exist); paths_truncated=true means there are more than 10 shortest paths.
     Hub nodes (big orgs, prolific authors) make searches explode; restrict edge_kinds when
     you know the route, e.g. ['funded_by', 'cites'] for grant-to-paper chains."""
-    paths, kinds_by_edge, capped = shortest_paths(
+    known = {
+        r["node_id"]
+        for r in db().fetch(
+            "SELECT node_id FROM graph.nodes WHERE node_id = ANY(%s)", ([src, dst],)
+        )
+    }
+    missing = [n for n in (src, dst) if n not in known]
+    if missing:
+        raise ValueError(f"Unknown node id(s) {missing}. Use find_nodes.")
+    paths, kinds_by_edge, capped, truncated = shortest_paths(
         src, dst, max_hops, list(edge_kinds) if edge_kinds else None
     )
     ids = sorted({n for p in paths for n in p})
@@ -399,7 +426,12 @@ def graph_paths(
         ]
         for p in paths
     ]
-    return {"paths": out, "hops": len(paths[0]) - 1 if paths else None, "search_capped": capped}
+    return {
+        "paths": out,
+        "hops": len(paths[0]) - 1 if paths else None,
+        "search_capped": capped,
+        "paths_truncated": truncated,
+    }
 
 
 # ------------------------------------------------------------------ typed shortcuts

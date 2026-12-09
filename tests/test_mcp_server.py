@@ -61,7 +61,7 @@ EDGES = [
 ]
 
 
-def fake_expand(frontier: set[str], kinds: list[str] | None) -> list[dict[str, Any]]:
+def fake_expand(frontier: set[str], kinds: list[str] | None, budget: int) -> list[dict[str, Any]]:
     return [
         {"src": s, "dst": d, "kind": k}
         for s, d, k in EDGES
@@ -70,8 +70,10 @@ def fake_expand(frontier: set[str], kinds: list[str] | None) -> list[dict[str, A
 
 
 def test_shortest_paths_finds_all_shortest() -> None:
-    paths, kinds, capped = shortest_paths("grant:A", "org:x", 6, None, expand=fake_expand)
-    assert not capped
+    paths, kinds, capped, truncated = shortest_paths(
+        "grant:A", "org:x", 6, None, expand=fake_expand
+    )
+    assert not capped and not truncated
     assert sorted(paths) == [
         ["grant:A", "pmid:1", "pmid:2", "grant:B", "org:x"],
         ["grant:A", "pmid:1", "pmid:3", "grant:B", "org:x"],
@@ -108,3 +110,12 @@ def test_tool_contract_snapshot() -> None:
         SNAPSHOT.write_text(json.dumps(current, indent=2, sort_keys=True) + "\n")
     assert current == json.loads(SNAPSHOT.read_text())
     assert all(t["read_only"] for t in current)
+
+
+def test_shortest_paths_budget_and_truncation() -> None:
+    _, _, capped, _ = shortest_paths("grant:A", "org:x", 6, None, expand=fake_expand, max_edges=1)
+    assert capped
+    paths, _, _, truncated = shortest_paths(
+        "grant:A", "org:x", 6, None, expand=fake_expand, max_paths=1
+    )
+    assert len(paths) == 1 and truncated
