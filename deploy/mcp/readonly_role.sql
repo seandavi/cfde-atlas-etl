@@ -7,6 +7,7 @@ SELECT 'CREATE ROLE cfde_atlas_mcp_ro LOGIN' WHERE NOT EXISTS (SELECT 1 FROM pg_
 ALTER ROLE cfde_atlas_mcp_ro WITH LOGIN PASSWORD :pw NOSUPERUSER NOCREATEDB NOCREATEROLE;
 ALTER ROLE cfde_atlas_mcp_ro SET default_transaction_read_only = on;
 ALTER ROLE cfde_atlas_mcp_ro SET statement_timeout = '30s';
+ALTER ROLE cfde_atlas_mcp_ro SET temp_file_limit = '1GB';  -- superuser-only GUC, so set here, not by the client
 ALTER ROLE cfde_atlas_mcp_ro CONNECTION LIMIT 20;
 
 GRANT CONNECT ON DATABASE cfde_atlas_dev TO cfde_atlas_mcp_ro;

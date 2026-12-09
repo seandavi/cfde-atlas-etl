@@ -87,7 +87,7 @@ class Database:
             reset=_reset,
             kwargs={
                 "options": f"-c statement_timeout={STATEMENT_TIMEOUT_MS} "
-                "-c default_transaction_read_only=on -c work_mem=32MB -c temp_file_limit=1GB",
+                "-c default_transaction_read_only=on -c work_mem=32MB",
                 "application_name": "cfde-atlas-mcp",
             },
             open=True,

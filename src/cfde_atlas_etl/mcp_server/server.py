@@ -19,7 +19,9 @@ from functools import wraps
 from typing import Annotated, Any, Literal
 
 from loguru import logger
+import psycopg
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 from psycopg import sql as pgsql
@@ -96,7 +98,11 @@ def logged[T](fn: Callable[..., T]) -> Callable[..., T]:
     def inner(*args: Any, **kwargs: Any) -> T:
         t0 = time.perf_counter()
         try:
-            result = fn(*args, **kwargs)
+            try:
+                result = fn(*args, **kwargs)
+            except (ValueError, psycopg.Error) as exc:
+                # Caller-fixable (bad SQL, unknown id, timeout): show the model the message.
+                raise ToolError(str(exc).strip()) from exc
         except Exception as exc:
             logger.bind(
                 tool=fn.__name__,
