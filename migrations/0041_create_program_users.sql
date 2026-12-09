@@ -500,8 +500,13 @@ text_deposits AS (
     SELECT u.program, u.paper_id, u.pmid, u.pmcid, 'text' AS via,
            u.label = 'program_team' AS program_team
     FROM raw.program_users u
+    -- A "uses" paper with a mixed or availability sentence is usually a reuser saying where
+    -- the data are (GTEx: "available from the GTEx portal"), so only deposit labels, program-
+    -- team papers with a deposit cue, and identifier-level deposits count.
     WHERE (u.label = 'deposit'
-           OR u.cues && ARRAY['deposit_sentence', 'mixed_sentence', 'dataset_mentions_deposit'])
+           OR 'dataset_mentions_deposit' = ANY (u.cues)
+           OR (u.label = 'program_team'
+               AND u.cues && ARRAY['deposit_sentence', 'mixed_sentence']))
       AND EXISTS (SELECT 1 FROM raw.program_user_hits h
                   WHERE h.program = u.program AND h.source = u.source AND h.epmc_id = u.epmc_id)
 ),
@@ -575,9 +580,9 @@ LEFT JOIN raw.ror_affiliation_match r ON r.affiliation = aff.affiliation AND r.c
 LEFT JOIN funding f ON f.paper_id = d.paper_id;
 COMMENT ON VIEW analytics.program_deposits IS
     'Papers that deposited their own data into a Common Fund program''s repository, one row per '
-    '(program, paper): from the full-text label (deposit / mixed sentences naming the program, '
-    'including program-team papers) and from raw.dataset_mentions (relation deposit for the '
-    'program''s resource). Depositors are described by the last author.';
+    '(program, paper): from the full-text label (label deposit, or a program-team paper with a '
+    'deposit / mixed sentence naming the program) and from raw.dataset_mentions (relation '
+    'deposit for the program''s resource). Depositors are described by the last author.';
 COMMENT ON COLUMN analytics.program_deposits.via IS
     'text (a sentence naming the program reads as a deposit) and/or dataset_mentions (an '
     'identifier of the program''s repository in a deposit context).';
