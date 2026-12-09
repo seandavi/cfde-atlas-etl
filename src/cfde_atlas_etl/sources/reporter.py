@@ -79,6 +79,5 @@ async def search_all(
 ) -> list[dict[str, Any]]:
     """Convenience: materialize search() into a list."""
     return [
-        r
-        async for r in search(endpoint, criteria, client=client, include_fields=include_fields)
+        r async for r in search(endpoint, criteria, client=client, include_fields=include_fields)
     ]

@@ -150,8 +150,13 @@ def label_v1(
     *,
     team_grants: Sequence[str] = (),
     dataset_mentions_deposit: bool = False,
+    missing: str = "no_fulltext",
 ) -> Label:
-    """One heuristic label for a (paper, program); `mentions` is None without full text."""
+    """One heuristic label for a (paper, program); `mentions` is None without full text.
+
+    `missing` is the cue recorded when `mentions` is None: ``no_fulltext`` (not open access,
+    or Europe PMC served none) or ``not_sampled`` (left out of a program's full-text sample).
+    """
     secs = sorted({m.section for m in mentions or []}, key=_section_rank)
     context = " || ".join(m.sentence for m in mentions or [])[: 3 * MAX_SENTENCE] or None
     first = mentions[0].sentence if mentions else None
@@ -166,7 +171,7 @@ def label_v1(
     if team_grants:
         return make("program_team", ["team_grant"])
     if mentions is None:
-        return make("unclear", ["no_fulltext"])
+        return make("unclear", [missing])
     if not mentions:
         return make("unclear", ["no_text_match"])
     by_cue: dict[str, list[Mention]] = {}

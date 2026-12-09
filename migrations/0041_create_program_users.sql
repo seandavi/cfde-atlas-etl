@@ -30,7 +30,8 @@ COMMENT ON TABLE raw.program_user_programs IS
 COMMENT ON COLUMN raw.program_user_programs.resource IS
     'raw.dataset_mentions.resource slug of the program''s repository (deposits), if any.';
 COMMENT ON COLUMN raw.program_user_programs.fulltext IS
-    'all | nih_funded: which open-access papers had full text read (GTEx: NIH-funded only).';
+    'all | nih_funded, with " (sample N)" when only a fixed random N of the NIH-funded, non-CFDE '
+    'open-access papers were read (GTEx).';
 
 CREATE TABLE IF NOT EXISTS raw.program_user_hits (
     program     TEXT        NOT NULL,
@@ -103,8 +104,8 @@ CREATE INDEX IF NOT EXISTS reporter_grant_fy_projects_core
     ON raw.reporter_grant_fy_projects (core_project_number);
 COMMENT ON TABLE raw.reporter_grant_fy_projects IS
     'RePORTER project records, fiscal years 2023-2026, for the core projects acknowledged by '
-    'program_users papers. Parent records only (no subproject_id), so award_amount sums to the '
-    'grant total without double-counting P01/U54 components.';
+    'program_users papers, supplements included. Parent records only (no subproject_id), so '
+    'award_amount sums to the grant total without double-counting P01/U54 components.';
 
 CREATE TABLE IF NOT EXISTS raw.program_users (
     program       TEXT        NOT NULL,
@@ -135,7 +136,7 @@ COMMENT ON COLUMN raw.program_users.label IS
 COMMENT ON COLUMN raw.program_users.cues IS
     'Evidence behind the label: use_sentence, deposit_sentence, mixed_sentence, cite_sentence, '
     'methods_mention (named in Methods with no cue), dataset_mentions_deposit, team_grant, '
-    'no_fulltext, no_text_match.';
+    'no_fulltext, not_sampled (outside the program''s full-text sample), no_text_match.';
 COMMENT ON COLUMN raw.program_users.sentence IS
     'The sentence the label rests on (first use / deposit / Methods sentence naming the program).';
 COMMENT ON COLUMN raw.program_users.context IS
@@ -146,7 +147,12 @@ COMMENT ON COLUMN raw.program_users.team_grants IS
 
 -- ---------------------------------------------------------------- analytics
 
-CREATE OR REPLACE VIEW analytics.nih_grant_fy2023_2026 AS
+-- New in this migration; dropped first so the file can be re-applied while it evolves.
+DROP VIEW IF EXISTS analytics.program_deposits_rollup, analytics.program_deposits,
+    analytics.program_users_summary, analytics.program_users_by_ic,
+    analytics.program_user_grants, analytics.program_users, analytics.nih_grant_fy2023_2026;
+
+CREATE VIEW analytics.nih_grant_fy2023_2026 AS
 SELECT core_project_number,
        sum(NULLIF(source ->> 'award_amount', '')::NUMERIC)                          AS award_amount_fy2023_2026,
        array_agg(DISTINCT fiscal_year ORDER BY fiscal_year)                          AS fiscal_years,
@@ -162,19 +168,21 @@ WHERE fiscal_year BETWEEN 2023 AND 2026
 GROUP BY core_project_number;
 COMMENT ON VIEW analytics.nih_grant_fy2023_2026 IS
     'NIH grants acknowledged by program_users papers that were funded in FY2023-2026, with total '
-    'award (total cost, parent records) over those years. A grant absent here had no FY2023-2026 '
-    'award. FY2026 is incomplete in RePORTER.';
+    'award (total cost, parent records and supplements) over those years. A grant absent here had '
+    'no FY2023-2026 award. FY2026 is incomplete in RePORTER.';
 COMMENT ON COLUMN analytics.nih_grant_fy2023_2026.award_amount_fy2023_2026 IS
-    'Sum of RePORTER award_amount (direct + indirect) over FY2023-2026 parent records.';
+    'Sum of RePORTER award_amount (direct + indirect) over FY2023-2026 parent records, '
+    'supplements included.';
 COMMENT ON COLUMN analytics.nih_grant_fy2023_2026.admin_ic IS
     'Administering institute in RePORTER, latest fiscal year.';
 
 
-CREATE OR REPLACE VIEW analytics.program_users AS
+CREATE VIEW analytics.program_users AS
 WITH papers AS (
     SELECT DISTINCT ON (h.program, k.paper_id)
            h.program, k.paper_id, e.pmid, e.pmcid, e.pub_year, e.title,
-           e.record -> 'journalInfo' -> 'journal' ->> 'title' AS journal
+           e.record -> 'journalInfo' -> 'journal' ->> 'title' AS journal,
+           e.pmcid IS NOT NULL AND e.record ->> 'isOpenAccess' = 'Y' AS open_access
     FROM (SELECT DISTINCT program, source, epmc_id FROM raw.program_user_hits) h
     JOIN raw.epmc_papers e USING (source, epmc_id)
     CROSS JOIN LATERAL (
@@ -188,52 +196,64 @@ cfde_cores AS (
 ),
 funding AS (
     SELECT g.paper_id,
-           array_agg(DISTINCT g.ic ORDER BY g.ic)  AS funding_ics,
+           array_agg(DISTINCT g.ic ORDER BY g.ic)     AS funding_ics,
+           bool_or(g.via = 'epmc')                    AS nih_funded_epmc,
            bool_or(c.core_project_number IS NOT NULL) AS cfde_grant
     FROM raw.paper_nih_grants g
     LEFT JOIN cfde_cores c ON c.core_project_number = g.core_project_number
     GROUP BY g.paper_id
+),
+base AS (
+    SELECT p.program,
+           pr.name                                               AS program_name,
+           p.paper_id,
+           p.pmid,
+           p.pmcid,
+           p.pub_year,
+           p.title,
+           p.journal,
+           p.open_access,
+           COALESCE(u.label, 'unclear')                          AS label,
+           u.method,
+           u.confidence,
+           u.sentence,
+           u.sections,
+           u.cues,
+           COALESCE(u.has_fulltext, FALSE)                       AS has_fulltext,
+           COALESCE('not_sampled' = ANY (u.cues), FALSE)         AS not_sampled,
+           u.team_grants,
+           f.paper_id IS NOT NULL                                AS nih_funded,
+           COALESCE(f.nih_funded_epmc, FALSE)                    AS nih_funded_epmc,
+           COALESCE(f.cfde_grant, FALSE)
+               OR EXISTS (SELECT 1 FROM raw.reporter_publications rp
+                          WHERE rp.pmid::TEXT = p.pmid)          AS cfde_awardee,
+           f.funding_ics,
+           u.fetched_at                                          AS data_refreshed_at
+    FROM papers p
+    JOIN raw.program_user_programs pr USING (program)
+    LEFT JOIN raw.program_users u ON u.program = p.program AND u.paper_id = p.paper_id
+    LEFT JOIN funding f ON f.paper_id = p.paper_id
 )
-SELECT p.program,
-       pr.name                                               AS program_name,
-       p.paper_id,
-       p.pmid,
-       p.pmcid,
-       p.pub_year,
-       p.title,
-       p.journal,
-       COALESCE(u.label, 'unclear')                          AS label,
-       u.method,
-       u.confidence,
-       u.sentence,
-       u.sections,
-       u.cues,
-       COALESCE(u.has_fulltext, FALSE)                       AS has_fulltext,
-       u.team_grants,
-       f.paper_id IS NOT NULL                                AS nih_funded,
-       COALESCE(f.cfde_grant, FALSE)
-           OR EXISTS (SELECT 1 FROM raw.reporter_publications rp
-                      WHERE rp.pmid::TEXT = p.pmid)          AS cfde_awardee,
-       f.funding_ics,
-       u.label = 'uses' AND f.paper_id IS NOT NULL
-           AND NOT (COALESCE(f.cfde_grant, FALSE)
-                    OR EXISTS (SELECT 1 FROM raw.reporter_publications rp
-                               WHERE rp.pmid::TEXT = p.pmid)) AS is_user,
-       u.fetched_at                                          AS data_refreshed_at
-FROM papers p
-JOIN raw.program_user_programs pr USING (program)
-LEFT JOIN raw.program_users u ON u.program = p.program AND u.paper_id = p.paper_id
-LEFT JOIN funding f ON f.paper_id = p.paper_id;
+SELECT b.*,
+       b.label = 'uses' AND b.nih_funded AND NOT b.cfde_awardee AS is_user
+FROM base b;
 COMMENT ON VIEW analytics.program_users IS
     'One row per (Common Fund program, paper naming it in Methods, 2023-2026, no preprints) with '
     'the use label, the sentence it rests on, and NIH funding. is_user = label uses AND NIH-funded '
     'AND not a CFDE-award paper: the benchmark''s "users". Labels are heuristic-v1 unless method '
     'says otherwise.';
+COMMENT ON COLUMN analytics.program_users.open_access IS
+    'Europe PMC isOpenAccess = Y with a PMCID: the only papers whose full text can be read.';
 COMMENT ON COLUMN analytics.program_users.label IS
-    'uses | deposit | cites_only | program_team | unclear (unclear includes no open full text; '
-    'see has_fulltext and cues).';
+    'uses | deposit | cites_only | program_team | unclear (unclear includes no open full text '
+    'and papers outside a full-text sample; see has_fulltext, not_sampled and cues).';
+COMMENT ON COLUMN analytics.program_users.not_sampled IS
+    'Open-access paper left out of the program''s fixed full-text sample (programs.yaml '
+    'fulltext_sample, GTEx); its use is estimated, not labeled.';
 COMMENT ON COLUMN analytics.program_users.nih_funded IS
     'Paper acknowledges at least one NIH award (Europe PMC grantsList or RePORTER link).';
+COMMENT ON COLUMN analytics.program_users.nih_funded_epmc IS
+    'NIH award in the Europe PMC grantsList (the benchmark''s only source of grants).';
 COMMENT ON COLUMN analytics.program_users.cfde_awardee IS
     'Paper acknowledges a CFDE award (raw.reporter_projects) or is a RePORTER-linked CFDE '
     'publication. Excluded from users, as in the benchmark.';
@@ -243,10 +263,11 @@ COMMENT ON COLUMN analytics.program_users.is_user IS
     'Counted as a user paper: label uses, NIH-funded, not a CFDE-award paper.';
 
 
-CREATE OR REPLACE VIEW analytics.program_user_grants AS
+CREATE VIEW analytics.program_user_grants AS
 SELECT u.program,
        u.paper_id,
        u.pmid,
+       u.not_sampled,
        g.grant_key,
        g.core_project_number,
        g.activity_code,
@@ -261,14 +282,18 @@ SELECT u.program,
 FROM analytics.program_users u
 JOIN raw.paper_nih_grants g ON g.paper_id = u.paper_id
 LEFT JOIN analytics.nih_grant_fy2023_2026 a ON a.core_project_number = g.core_project_number
-WHERE u.is_user
-GROUP BY u.program, u.paper_id, u.pmid, g.grant_key, g.core_project_number, g.activity_code,
-         g.ic, g.mechanism_class, a.award_amount_fy2023_2026, a.core_project_number, a.admin_ic,
-         a.project_title, a.organization;
+WHERE u.is_user OR (u.not_sampled AND u.nih_funded AND NOT u.cfde_awardee)
+GROUP BY u.program, u.paper_id, u.pmid, u.not_sampled, g.grant_key, g.core_project_number,
+         g.activity_code, g.ic, g.mechanism_class, a.award_amount_fy2023_2026,
+         a.core_project_number, a.admin_ic, a.project_title, a.organization;
 COMMENT ON VIEW analytics.program_user_grants IS
     'NIH awards acknowledged by user papers (analytics.program_users.is_user), one row per '
-    '(program, paper, grant). award_amount_fy2023_2026 repeats on every paper citing the grant: '
-    'de-duplicate on grant_key before summing (analytics.program_users_by_ic does).';
+    '(program, paper, grant); plus, flagged not_sampled, the awards of NIH-funded papers outside a '
+    'program''s full-text sample (GTEx), which give the benchmark''s high-end dollars. '
+    'award_amount_fy2023_2026 repeats on every paper citing the grant: de-duplicate on grant_key '
+    'before summing (the rollups do).';
+COMMENT ON COLUMN analytics.program_user_grants.not_sampled IS
+    'The paper is outside the program''s full-text sample, so not a checked user.';
 COMMENT ON COLUMN analytics.program_user_grants.ic IS
     'Institute from the grant number (the administering institute); Intramural for Z* awards.';
 COMMENT ON COLUMN analytics.program_user_grants.active_fy2023_2026 IS
@@ -277,113 +302,191 @@ COMMENT ON COLUMN analytics.program_user_grants.via IS
     'Where the paper-grant link came from: epmc (grantsList) and/or reporter (publication link).';
 
 
-CREATE OR REPLACE VIEW analytics.program_users_by_ic AS
-WITH grants AS (
-    SELECT DISTINCT program, ic, grant_key, mechanism_class, active_fy2023_2026,
+CREATE VIEW analytics.program_users_by_ic AS
+WITH scale AS (
+    -- Programs with a full-text sample: users per checked paper, applied to the open-access pool.
+    SELECT program,
+           CASE WHEN bool_or(not_sampled)
+                THEN count(*) FILTER (WHERE open_access AND nih_funded AND NOT cfde_awardee)::NUMERIC
+                     / NULLIF(count(*) FILTER (WHERE has_fulltext AND nih_funded AND NOT cfde_awardee), 0)
+                ELSE 1 END AS factor
+    FROM analytics.program_users GROUP BY program
+),
+grants AS (
+    SELECT DISTINCT program, ic, grant_key, mechanism_class, active_fy2023_2026, not_sampled,
            award_amount_fy2023_2026 AS award
     FROM analytics.program_user_grants
     UNION ALL
     SELECT DISTINCT 'All programs', ic, grant_key, mechanism_class, active_fy2023_2026,
-           award_amount_fy2023_2026
+           not_sampled, award_amount_fy2023_2026
     FROM analytics.program_user_grants
 ),
 papers AS (
     SELECT program, ic, count(DISTINCT paper_id) AS user_papers
-    FROM analytics.program_user_grants GROUP BY program, ic
+    FROM analytics.program_user_grants WHERE NOT not_sampled GROUP BY program, ic
     UNION ALL
     SELECT 'All programs', ic, count(DISTINCT (program, paper_id))
-    FROM analytics.program_user_grants GROUP BY ic
+    FROM analytics.program_user_grants WHERE NOT not_sampled GROUP BY ic
 ),
-by_grant AS (
+-- A grant cited by both a checked user and an unsampled paper appears twice in `grants`;
+-- the users-only figures take the checked rows, the incl_unsampled figures each grant once.
+users_only AS (
     SELECT program, ic,
-           count(*) FILTER (WHERE mechanism_class = 'research')                         AS research_grants,
-           count(*) FILTER (WHERE mechanism_class = 'research' AND active_fy2023_2026)  AS research_grants_active,
-           sum(award) FILTER (WHERE mechanism_class = 'research')                       AS research_award_fy2023_2026,
-           count(*)                                                                     AS all_grants,
-           sum(award)                                                                   AS all_award_fy2023_2026,
-           sum(award) FILTER (WHERE mechanism_class = 'center')                         AS center_award_fy2023_2026,
-           sum(award) FILTER (WHERE mechanism_class = 'training')                       AS training_award_fy2023_2026,
-           sum(award) FILTER (WHERE mechanism_class = 'other')                          AS other_award_fy2023_2026
-    FROM grants GROUP BY program, ic
+           count(DISTINCT grant_key) FILTER (WHERE mechanism_class = 'research')                        AS research_grants,
+           count(DISTINCT grant_key) FILTER (WHERE mechanism_class = 'research' AND active_fy2023_2026) AS research_grants_active,
+           sum(award) FILTER (WHERE mechanism_class = 'research')                                      AS research_award_fy2023_2026,
+           count(DISTINCT grant_key)                                                                   AS all_grants,
+           sum(award)                                                                                  AS all_award_fy2023_2026
+    FROM (SELECT DISTINCT program, ic, grant_key, mechanism_class, active_fy2023_2026, award
+          FROM grants WHERE NOT not_sampled) x
+    GROUP BY program, ic
+),
+incl_unsampled AS (
+    SELECT program, ic,
+           count(*) FILTER (WHERE mechanism_class = 'research') AS research_grants_incl_unsampled,
+           sum(award) FILTER (WHERE mechanism_class = 'research') AS research_award_incl_unsampled
+    FROM (SELECT DISTINCT program, ic, grant_key, mechanism_class, award FROM grants) x
+    GROUP BY program, ic
 )
-SELECT p.program, p.ic, p.user_papers, g.research_grants, g.research_grants_active,
-       g.research_award_fy2023_2026, g.all_grants, g.all_award_fy2023_2026,
-       g.center_award_fy2023_2026, g.training_award_fy2023_2026, g.other_award_fy2023_2026
+SELECT p.program, p.ic, p.user_papers,
+       round(p.user_papers * COALESCE(s.factor, 1))     AS user_papers_est,
+       g.research_grants, g.research_grants_active, g.research_award_fy2023_2026,
+       g.all_grants, g.all_award_fy2023_2026,
+       i.research_grants_incl_unsampled, i.research_award_incl_unsampled
 FROM papers p
-JOIN by_grant g USING (program, ic);
+JOIN users_only g USING (program, ic)
+LEFT JOIN incl_unsampled i USING (program, ic)
+LEFT JOIN scale s USING (program);
 COMMENT ON VIEW analytics.program_users_by_ic IS
     'User papers and the NIH grants behind them, per (program, funding institute); program = '
     '''All programs'' counts each grant once across programs and each paper once per program. '
     'A paper with grants from several institutes counts under each. Dollars are FY2023-2026 '
     'award totals of the acknowledged grants, not money spent on Common Fund data.';
+COMMENT ON COLUMN analytics.program_users_by_ic.user_papers IS
+    'Checked user papers acknowledging a grant of this institute.';
+COMMENT ON COLUMN analytics.program_users_by_ic.user_papers_est IS
+    'user_papers scaled to the open-access NIH-funded pool for programs read from a sample '
+    '(GTEx); equal to user_papers otherwise. Not meaningful on the All programs row.';
 COMMENT ON COLUMN analytics.program_users_by_ic.research_grants IS
-    'Distinct research project grants (R01, R21, R35, U01, U19, P01, DP*, R00, ...) acknowledged.';
+    'Distinct research project grants (R01, R21, R35, U01, U19, P01, DP*, R00, ...) acknowledged '
+    'by checked user papers.';
 COMMENT ON COLUMN analytics.program_users_by_ic.research_grants_active IS
     'Of those, grants with an award in FY2023-2026.';
 COMMENT ON COLUMN analytics.program_users_by_ic.research_award_fy2023_2026 IS
-    'FY2023-2026 award total of the research grants, each grant once.';
+    'FY2023-2026 award total of those research grants, each grant once (the low end for GTEx).';
+COMMENT ON COLUMN analytics.program_users_by_ic.research_award_incl_unsampled IS
+    'Same, adding grants of NIH-funded papers outside the full-text sample (the benchmark''s high '
+    'end for GTEx); equal to research_award_fy2023_2026 for fully read programs.';
 
 
-CREATE OR REPLACE VIEW analytics.program_users_summary AS
+CREATE VIEW analytics.program_users_summary AS
 WITH per_program AS (
     SELECT program,
-           count(*)                                                                    AS papers,
-           count(*) FILTER (WHERE nih_funded)                                          AS nih_funded,
-           count(*) FILTER (WHERE nih_funded AND has_fulltext)                         AS nih_funded_fulltext,
-           count(*) FILTER (WHERE nih_funded AND cfde_awardee)                         AS cfde_awardee,
-           count(*) FILTER (WHERE is_user)                                             AS users,
+           count(*)                                                                         AS papers,
+           count(*) FILTER (WHERE nih_funded)                                               AS nih_funded,
+           count(*) FILTER (WHERE nih_funded_epmc)                                          AS nih_funded_epmc,
+           count(*) FILTER (WHERE nih_funded AND cfde_awardee)                              AS cfde_awardee,
+           count(*) FILTER (WHERE nih_funded AND NOT cfde_awardee AND open_access)          AS open_access_pool,
+           count(*) FILTER (WHERE nih_funded AND NOT cfde_awardee AND has_fulltext)         AS fulltext_read,
+           count(*) FILTER (WHERE nih_funded AND NOT cfde_awardee AND not_sampled)          AS not_sampled,
+           count(*) FILTER (WHERE is_user)                                                  AS users,
            count(*) FILTER (WHERE nih_funded AND NOT cfde_awardee AND label = 'deposit')      AS excluded_deposit,
            count(*) FILTER (WHERE nih_funded AND NOT cfde_awardee AND label = 'program_team') AS excluded_program_team,
            count(*) FILTER (WHERE nih_funded AND NOT cfde_awardee AND label = 'cites_only')   AS cites_only,
            count(*) FILTER (WHERE nih_funded AND NOT cfde_awardee AND label = 'unclear')      AS unclear
     FROM analytics.program_users GROUP BY program
-    UNION ALL
-    SELECT 'All programs', count(*), count(*) FILTER (WHERE nih_funded),
-           count(*) FILTER (WHERE nih_funded AND has_fulltext),
-           count(*) FILTER (WHERE nih_funded AND cfde_awardee),
-           count(*) FILTER (WHERE is_user),
-           count(*) FILTER (WHERE nih_funded AND NOT cfde_awardee AND label = 'deposit'),
-           count(*) FILTER (WHERE nih_funded AND NOT cfde_awardee AND label = 'program_team'),
-           count(*) FILTER (WHERE nih_funded AND NOT cfde_awardee AND label = 'cites_only'),
-           count(*) FILTER (WHERE nih_funded AND NOT cfde_awardee AND label = 'unclear')
-    FROM analytics.program_users
 ),
 grants AS (
-    SELECT DISTINCT program, grant_key, mechanism_class, active_fy2023_2026,
+    SELECT DISTINCT program, grant_key, mechanism_class, active_fy2023_2026, not_sampled,
            award_amount_fy2023_2026 AS award
     FROM analytics.program_user_grants
     UNION ALL
-    SELECT DISTINCT 'All programs', grant_key, mechanism_class, active_fy2023_2026,
+    SELECT DISTINCT 'All programs', grant_key, mechanism_class, active_fy2023_2026, not_sampled,
            award_amount_fy2023_2026
     FROM analytics.program_user_grants
 ),
-by_grant AS (
+users_only AS (
     SELECT program,
            count(*) FILTER (WHERE mechanism_class = 'research')                        AS research_grants,
            count(*) FILTER (WHERE mechanism_class = 'research' AND active_fy2023_2026) AS research_grants_active,
            sum(award) FILTER (WHERE mechanism_class = 'research')                      AS research_award_fy2023_2026,
            sum(award)                                                                  AS all_award_fy2023_2026
-    FROM grants GROUP BY program
+    FROM (SELECT DISTINCT program, grant_key, mechanism_class, active_fy2023_2026, award
+          FROM grants WHERE NOT not_sampled) x
+    GROUP BY program
+),
+incl_unsampled AS (
+    SELECT program,
+           count(*) FILTER (WHERE mechanism_class = 'research')                        AS research_grants_incl_unsampled,
+           count(*) FILTER (WHERE mechanism_class = 'research' AND active_fy2023_2026) AS research_grants_active_incl_unsampled,
+           sum(award) FILTER (WHERE mechanism_class = 'research')                      AS research_award_incl_unsampled,
+           sum(award)                                                                  AS all_award_incl_unsampled
+    FROM (SELECT DISTINCT program, grant_key, mechanism_class, active_fy2023_2026, award
+          FROM grants) x
+    GROUP BY program
+),
+programs AS (
+    SELECT p.*,
+           round(p.users::NUMERIC / NULLIF(p.fulltext_read, 0), 3) AS use_rate,
+           CASE WHEN p.not_sampled > 0
+                THEN round(p.users::NUMERIC / NULLIF(p.fulltext_read, 0) * p.open_access_pool)
+                ELSE p.users END                                   AS users_est
+    FROM per_program p
 )
 SELECT p.*, g.research_grants, g.research_grants_active, g.research_award_fy2023_2026,
-       g.all_award_fy2023_2026
-FROM per_program p
-LEFT JOIN by_grant g USING (program);
+       g.all_award_fy2023_2026, i.research_grants_incl_unsampled,
+       i.research_grants_active_incl_unsampled, i.research_award_incl_unsampled,
+       i.all_award_incl_unsampled
+FROM programs p
+LEFT JOIN users_only g USING (program)
+LEFT JOIN incl_unsampled i USING (program)
+UNION ALL
+SELECT 'All programs', sum(papers), sum(nih_funded), sum(nih_funded_epmc), sum(cfde_awardee),
+       sum(open_access_pool), sum(fulltext_read), sum(not_sampled), sum(users),
+       sum(excluded_deposit), sum(excluded_program_team), sum(cites_only), sum(unclear), NULL,
+       sum(users_est), g.research_grants, g.research_grants_active, g.research_award_fy2023_2026,
+       g.all_award_fy2023_2026, i.research_grants_incl_unsampled,
+       i.research_grants_active_incl_unsampled, i.research_award_incl_unsampled,
+       i.all_award_incl_unsampled
+FROM programs
+CROSS JOIN (SELECT * FROM users_only WHERE program = 'All programs') g
+CROSS JOIN (SELECT * FROM incl_unsampled WHERE program = 'All programs') i
+GROUP BY g.research_grants, g.research_grants_active, g.research_award_fy2023_2026,
+         g.all_award_fy2023_2026, i.research_grants_incl_unsampled,
+         i.research_grants_active_incl_unsampled, i.research_award_incl_unsampled,
+         i.all_award_incl_unsampled;
 COMMENT ON VIEW analytics.program_users_summary IS
     'The benchmark''s Table 1: per program, papers naming it in Methods (2023-2026), NIH-funded '
     'papers, users, exclusions, and the research / all grants behind the users with FY2023-2026 '
-    'dollars. The ''All programs'' row counts each grant once.';
-COMMENT ON COLUMN analytics.program_users_summary.nih_funded_fulltext IS
-    'NIH-funded papers with open full text in Europe PMC (the only ones that can be labeled).';
+    'dollars. Paper counts on the ''All programs'' row are summed over programs (a paper naming '
+    'two programs counts twice, as in the benchmark); grants are counted once.';
+COMMENT ON COLUMN analytics.program_users_summary.nih_funded_epmc IS
+    'NIH-funded by the Europe PMC grantsList alone (the benchmark''s definition); nih_funded adds '
+    'RePORTER publication links.';
+COMMENT ON COLUMN analytics.program_users_summary.open_access_pool IS
+    'NIH-funded, non-CFDE papers with open-access full text in Europe PMC: the papers that can be '
+    'labeled.';
+COMMENT ON COLUMN analytics.program_users_summary.fulltext_read IS
+    'Of those, papers whose full text was read and labeled (all, or the sample for GTEx).';
+COMMENT ON COLUMN analytics.program_users_summary.not_sampled IS
+    'Open-access pool papers left out of the program''s full-text sample.';
 COMMENT ON COLUMN analytics.program_users_summary.cfde_awardee IS
     'NIH-funded papers that acknowledge a CFDE award; excluded before counting users.';
+COMMENT ON COLUMN analytics.program_users_summary.use_rate IS
+    'users / fulltext_read.';
+COMMENT ON COLUMN analytics.program_users_summary.users_est IS
+    'users, or for sampled programs use_rate x open_access_pool.';
 COMMENT ON COLUMN analytics.program_users_summary.excluded_deposit IS
     'NIH-funded, non-CFDE papers labeled deposit (put their own data in; no use cue).';
 COMMENT ON COLUMN analytics.program_users_summary.excluded_program_team IS
     'NIH-funded, non-CFDE papers acknowledging the program''s own grants.';
+COMMENT ON COLUMN analytics.program_users_summary.research_award_fy2023_2026 IS
+    'FY2023-2026 award total of the research grants behind checked user papers, each grant once.';
+COMMENT ON COLUMN analytics.program_users_summary.research_award_incl_unsampled IS
+    'Same, adding grants of NIH-funded papers outside the full-text sample (benchmark high end).';
 
 
-CREATE OR REPLACE VIEW analytics.program_deposits AS
+CREATE VIEW analytics.program_deposits AS
 WITH text_deposits AS (
     SELECT u.program, u.paper_id, u.pmid, u.pmcid, 'text' AS via,
            u.label = 'program_team' AS program_team
@@ -481,7 +584,7 @@ COMMENT ON COLUMN analytics.program_deposits.nih_funded IS
     'CFDE) funding.';
 
 
-CREATE OR REPLACE VIEW analytics.program_deposits_rollup AS
+CREATE VIEW analytics.program_deposits_rollup AS
 WITH d AS (SELECT * FROM analytics.program_deposits),
 base AS (
     SELECT program, pub_year,

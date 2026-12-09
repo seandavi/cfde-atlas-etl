@@ -1,7 +1,7 @@
 """NIH grant ids on papers -> core project, institute and mechanism class. Pure functions.
 
 `parse_nih_grant` mirrors the SQL `graph.core_project()` (migration 0039) for the core
-project number, and adds what the SQL does not: the institute from the two-letter IC code
+project number (dropping a budget-year suffix first, see `core_project`), and adds what the SQL does not: the institute from the two-letter IC code
 (or from Europe PMC's agency string for ids without a parseable number), and a mechanism
 class grouping activity codes the way the benchmark report does:
 
@@ -56,17 +56,20 @@ UNSPECIFIED = "NIH (unspecified)"
 RESEARCH_CODES = frozenset(
     """R00 R01 R03 R15 R16 R21 R22 R23 R29 R33 R34 R35 R36 R37 R50 R55 R56 R57 R61 RF1 RL1 RL2
     RL9 R41 R42 R43 R44 RM1 RC1 RC2 RC4 SB1 SC1 SC2 SC3 P01 PN1 U01 U19 U34 U3R U43 U44 U56
-    UA5 UC1 UC2 UC3 UC4 UC7 UF1 UG3 UH2 UH3 UH5 UM1 DP1 DP2 DP3 DP4 DP5""".split()
+    UA5 UC1 UC2 UC3 UC4 UC7 UF1 UG3 UH2 UH3 UH5 UM1 DP1 DP2 DP3 DP4 DP5""".split()  # noqa: SIM905
 )
 CENTER_CODES = frozenset(
-    """U54 U24 U2C U41 U42 U45 U10 UG1 UG4 UL1 UC6 S10 S06 S21 G12 G20 C06 R24""".split()
+    """U54 U24 U2C U41 U42 U45 U10 UG1 UG4 UL1 UC6 S10 S06 S21 G12 G20 C06 R24""".split()  # noqa: SIM905
 )
-TRAINING_CODES = frozenset("R25 R38 R90 D43 D71 E11 U2R UE5 RL5".split())
+TRAINING_CODES = frozenset("R25 R38 R90 D43 D71 E11 U2R UE5 RL5".split())  # noqa: SIM905
 
 # Same regex as graph.core_project(): optional application type digit, activity code,
 # IC code, serial.
 _CORE = re.compile(r"^[0-9]?([A-Z][0-9A-Z][0-9A-Z])([A-Z]{2})0*([0-9]{4,6})")
 _NON_ALNUM = re.compile(r"[^A-Za-z0-9]")
+# Budget-year suffix ("-02", "-34S1", "-03A1"). graph.core_project() strips punctuation
+# first, so "R01 HG012345-02" reads as serial 123450 there; dropping the suffix here avoids it.
+_YEAR_SUFFIX = re.compile(r"-\s*\d{2}(?:[SAX]\d+)*\s*$", re.I)
 
 
 @dataclass(frozen=True)
@@ -92,8 +95,12 @@ def mechanism_class(activity_code: str | None) -> str:
 
 
 def core_project(grant_id: str) -> tuple[str, str, str] | None:
-    """(core project number, activity code, IC code) like graph.core_project(), or None."""
-    s = _NON_ALNUM.sub("", grant_id or "").upper()
+    """(core project number, activity code, IC code) like graph.core_project(), or None.
+
+    Unlike the SQL, a budget-year suffix is dropped first, so serials with a leading zero
+    ("R01 HG012345-02") parse correctly.
+    """
+    s = _NON_ALNUM.sub("", _YEAR_SUFFIX.sub("", grant_id or "")).upper()
     s = s.removeprefix("NIH")
     m = _CORE.match(s)
     if not m:

@@ -16,6 +16,9 @@
 #              letter (acronyms like GTEx), case-insensitive otherwise.
 #   text_not   regex; a sentence matching it uses the name in another meaning and is ignored
 #   fulltext   all (default) | nih_funded: which open-access papers get full text fetched
+#   fulltext_sample  optional N: read full text for a fixed random N of the NIH-funded,
+#              non-CFDE open-access papers only (stable hash order), and scale the use rate
+#              (analytics.program_users_summary.users_est)
 #   team       program-team grants, looked up in NIH RePORTER (all fiscal years):
 #                reporter_text   RePORTER advanced_text_search string
 #                fields          RePORTER search fields (default projecttitle)
@@ -37,6 +40,8 @@ programs:
     # ~13k papers: only NIH-funded open-access papers get full text (the benchmark checked
     # NIH-funded papers only).
     fulltext: nih_funded
+    # The benchmark checked a random 400 of 2,436 NIH-funded papers; so do we.
+    fulltext_sample: 400
     team:
       # GTEx LDACC/eQTL analysis R01s (R01MH0909xx, R01MH1018xx), U01HG0075xx/76xx, U41HG009494.
       reporter_text: 'GTEx OR "Genotype-Tissue Expression"'

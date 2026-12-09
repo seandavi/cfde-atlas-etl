@@ -66,6 +66,7 @@ class Program(BaseModel):
     text_not: str | None = None
     resource: str | None = None
     fulltext: Literal["all", "nih_funded"] = "all"
+    fulltext_sample: int | None = None
     team: TeamLookup = TeamLookup()
 
     def rendered_queries(self) -> list[str]:
