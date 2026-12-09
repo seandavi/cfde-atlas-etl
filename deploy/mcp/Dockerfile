@@ -12,7 +12,7 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY src/ src/
 RUN uv sync --frozen --no-dev
 
-RUN adduser --disabled-password --gecos '' app
+RUN chmod -R a+rX /app && adduser --disabled-password --gecos "" app
 USER app
 EXPOSE 8000
 CMD ["/app/.venv/bin/python", "-m", "cfde_atlas_etl.mcp_server", "--host", "0.0.0.0", "--port", "8000"]
