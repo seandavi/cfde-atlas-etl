@@ -18,8 +18,8 @@ from contextlib import asynccontextmanager
 from functools import wraps
 from typing import Annotated, Any, Literal
 
-from loguru import logger
 import psycopg
+from loguru import logger
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
