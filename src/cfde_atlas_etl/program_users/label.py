@@ -133,8 +133,16 @@ def _sentences(text: str) -> list[str]:
 
 
 def find_mentions(xml: str, program: Program) -> list[Mention]:
-    """Every distinct non-reference sentence that names `program`, in SECTION_ORDER."""
-    secs = sections(xml)
+    """Every distinct non-reference sentence of JATS `xml` that names `program`."""
+    return mentions_in_sections(sections(xml), program)
+
+
+def mentions_in_sections(secs: dict[str, str], program: Program) -> list[Mention]:
+    """Every distinct non-reference sentence that names `program`, in SECTION_ORDER.
+
+    `secs` is plain text per section as `pubsearch.evidence.sections` returns it (or
+    `program_users.lake.sections_from_passages`); key "" is the whole document.
+    """
     seen = set(_sentences(secs.get("References", "")))
     out: list[Mention] = []
     for name in (*SECTION_ORDER, BACK_MATTER):

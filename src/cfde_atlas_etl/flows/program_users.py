@@ -24,6 +24,7 @@ import asyncio
 import hashlib
 import re
 from collections.abc import Iterable
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -37,7 +38,8 @@ from cfde_atlas_etl.program_users.grants import (
     paper_id,
     record_grants,
 )
-from cfde_atlas_etl.program_users.label import find_mentions, label_v1
+from cfde_atlas_etl.program_users.label import find_mentions, label_v1, mentions_in_sections
+from cfde_atlas_etl.program_users.lake import load_passages
 from cfde_atlas_etl.program_users.programs import Program, load_programs
 from cfde_atlas_etl.sinks.dataset_mentions import upsert_papers
 from cfde_atlas_etl.sinks.program_users import (
@@ -86,15 +88,20 @@ def fulltext_selection(
     records: dict[str, dict[str, Any]],
     nih_funded: set[str],
     cfde_papers: set[str],
+    lake_pmcids: set[str] | None = None,
 ) -> tuple[set[str], set[str]]:
     """(paper ids to read, paper ids left out by the program's policy).
 
-    Only open-access records with a PMCID can be read. ``fulltext: nih_funded`` keeps
-    NIH-funded papers; ``fulltext_sample: N`` keeps a fixed random N of the NIH-funded,
-    non-CFDE ones.
+    Readable: open-access records with a PMCID (Europe PMC serves their JATS), plus any
+    record whose PMCID is in `lake_pmcids` (exported PMC passages). ``fulltext: nih_funded``
+    keeps NIH-funded papers; ``fulltext_sample: N`` keeps a fixed random N of the
+    NIH-funded, non-CFDE ones.
     """
+    lake = lake_pmcids or set()
     readable = {
-        pid for pid, r in records.items() if r.get("pmcid") and r.get("isOpenAccess") == "Y"
+        pid
+        for pid, r in records.items()
+        if r.get("pmcid") and (r.get("isOpenAccess") == "Y" or r["pmcid"] in lake)
     }
     chosen = readable
     if program.fulltext == "nih_funded" or program.fulltext_sample:
@@ -271,8 +278,12 @@ async def run_program(
     cfde_cores: set[str],
     cfde_pmids: set[str],
     limit: int | None,
+    passages: dict[str, dict[str, str]] | None = None,
 ) -> dict[str, int]:
+    """One program end to end. `passages` (pmcid -> sections, from the PMC lake) are read
+    instead of fetching those papers' JATS from Europe PMC."""
     logger = get_run_logger()
+    passages = passages or {}
     records, hits = await search_program(program, client, limit)
     logger.info("%s: %d papers from %d query hits", program.id, len(records), len(hits))
     await upsert_program(
@@ -322,8 +333,10 @@ async def run_program(
             "%s: NIH grants of %d dataset-mention deposit papers", program.id, counts_deposit
         )
 
-    to_read, not_selected = fulltext_selection(program, records, nih_funded, cfde_papers)
-    counts = dict.fromkeys(("fetched", "cached", "no_fulltext", "not_selected"), 0)
+    to_read, not_selected = fulltext_selection(
+        program, records, nih_funded, cfde_papers, set(passages)
+    )
+    counts = dict.fromkeys(("lake", "fetched", "cached", "no_fulltext", "not_selected"), 0)
     counts["not_selected"] = len(not_selected)
     sem = asyncio.Semaphore(CONCURRENCY)
     user_rows: list[dict[str, object]] = []
@@ -331,15 +344,19 @@ async def run_program(
     async def one(pid: str) -> None:
         r = records[pid]
         mentions = None
+        source = None
         missing = "not_sampled" if pid in not_selected else "no_fulltext"
-        if pid in to_read:
+        if pid in to_read and r["pmcid"] in passages:
+            counts["lake"] += 1
+            mentions, source = mentions_in_sections(passages[r["pmcid"]], program), "pmc_lake"
+        elif pid in to_read:
             xml, cached = await fetch_xml(r["pmcid"], client, sem)
             if xml is None:
                 counts["no_fulltext"] += 1
             else:
                 counts["cached" if cached else "fetched"] += 1
                 try:
-                    mentions = find_mentions(xml, program)
+                    mentions, source = find_mentions(xml, program), "epmc"
                 except Exception as exc:  # malformed JATS
                     logger.warning("%s %s: extraction failed: %s", program.id, pid, exc)
         team_hits = sorted(cores_by_paper.get(pid, set()) & team_cores)
@@ -349,7 +366,7 @@ async def run_program(
             dataset_mentions_deposit=r.get("pmcid") in deposit_pmcids,
             missing=missing,
         )
-        user_rows.append(user_row(program.id, r, pid, mentions is not None, label, team_hits))
+        user_rows.append(user_row(program.id, r, pid, source, label, team_hits))
 
     await asyncio.gather(*(one(pid) for pid in records))
     await upsert_users(user_rows)
@@ -373,10 +390,22 @@ async def run_program(
 
 @flow(name="program-users")
 async def program_users(
-    programs: list[str] | None = None, *, limit: int | None = None
+    programs: list[str] | None = None,
+    *,
+    limit: int | None = None,
+    passages_path: Path | None = None,
+    no_sample: bool = False,
 ) -> dict[str, dict[str, int]]:
-    """Run the selected programs (default: all, in programs.yaml order)."""
+    """Run the selected programs (default: all, in programs.yaml order).
+
+    `passages_path`: JSONL from scripts/export_pmc_passages.py; those papers are read from
+    the PMC lake export. `no_sample`: ignore ``fulltext_sample`` and read every eligible
+    paper (with the lake, all NIH-funded GTEx papers).
+    """
     selected = [p for p in load_programs() if not programs or p.id in programs]
+    if no_sample:
+        selected = [p.model_copy(update={"fulltext_sample": None}) for p in selected]
+    passages = load_passages(passages_path) if passages_path else None
     cfde_cores = {
         r[0]
         for r in await fetch_all("SELECT DISTINCT core_project_number FROM raw.reporter_projects")
@@ -388,7 +417,12 @@ async def program_users(
     async with httpx.AsyncClient(timeout=120.0) as client:
         for program in selected:
             out[program.id] = await run_program(
-                program, client, cfde_cores=cfde_cores, cfde_pmids=cfde_pmids, limit=limit
+                program,
+                client,
+                cfde_cores=cfde_cores,
+                cfde_pmids=cfde_pmids,
+                limit=limit,
+                passages=passages,
             )
     return out
 
@@ -400,5 +434,11 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     p.add_argument("--program", action="append", choices=ids, default=None)
     p.add_argument("--limit", type=int, default=None, help="papers per program (partial runs)")
+    p.add_argument("--passages", type=Path, default=None, help="PMC lake passages JSONL")
+    p.add_argument("--no-sample", action="store_true", help="ignore fulltext_sample")
     a = p.parse_args()
-    print(asyncio.run(program_users(a.program, limit=a.limit)))
+    print(
+        asyncio.run(
+            program_users(a.program, limit=a.limit, passages_path=a.passages, no_sample=a.no_sample)
+        )
+    )

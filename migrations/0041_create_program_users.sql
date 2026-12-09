@@ -141,6 +141,11 @@ COMMENT ON COLUMN raw.program_users.sentence IS
     'The sentence the label rests on (first use / deposit / Methods sentence naming the program).';
 COMMENT ON COLUMN raw.program_users.context IS
     'Every non-reference sentence naming the program, joined by " || ".';
+-- Added after the first server apply; ADD COLUMN keeps the file re-runnable.
+ALTER TABLE raw.program_users ADD COLUMN IF NOT EXISTS fulltext_source TEXT;
+COMMENT ON COLUMN raw.program_users.fulltext_source IS
+    'Where the full text came from: epmc (Europe PMC JATS, open access only) | pmc_lake '
+    '(PMC BioC passages in cdsci-lake, scripts/export_pmc_passages.py) | NULL (not read).';
 COMMENT ON COLUMN raw.program_users.confidence IS 'Classifier confidence; NULL for heuristic-v1.';
 COMMENT ON COLUMN raw.program_users.team_grants IS
     'The program''s own grants (raw.program_team_grants) the paper acknowledges.';
@@ -220,6 +225,7 @@ base AS (
            u.sections,
            u.cues,
            COALESCE(u.has_fulltext, FALSE)                       AS has_fulltext,
+           u.fulltext_source,
            COALESCE('not_sampled' = ANY (u.cues), FALSE)         AS not_sampled,
            u.team_grants,
            f.paper_id IS NOT NULL                                AS nih_funded,

@@ -60,15 +60,16 @@ ON CONFLICT (project_num) DO UPDATE SET
 # evidence columns always refresh.
 UPSERT_USER_SQL = """
 INSERT INTO raw.program_users
-    (program, paper_id, source, epmc_id, pmid, pmcid, has_fulltext, label, method, confidence,
-     cues, sections, n_mentions, sentence, context, team_grants, fetched_at)
+    (program, paper_id, source, epmc_id, pmid, pmcid, has_fulltext, fulltext_source, label,
+     method, confidence, cues, sections, n_mentions, sentence, context, team_grants, fetched_at)
 VALUES
     (%(program)s, %(paper_id)s, %(source)s, %(epmc_id)s, %(pmid)s, %(pmcid)s, %(has_fulltext)s,
-     %(label)s, %(method)s, NULL, %(cues)s, %(sections)s, %(n_mentions)s, %(sentence)s,
+     %(fulltext_source)s, %(label)s, %(method)s, NULL, %(cues)s, %(sections)s, %(n_mentions)s, %(sentence)s,
      %(context)s, %(team_grants)s, NOW())
 ON CONFLICT (program, paper_id) DO UPDATE SET
     source = EXCLUDED.source, epmc_id = EXCLUDED.epmc_id, pmid = EXCLUDED.pmid,
     pmcid = EXCLUDED.pmcid, has_fulltext = EXCLUDED.has_fulltext,
+    fulltext_source = EXCLUDED.fulltext_source,
     label = CASE WHEN raw.program_users.method = EXCLUDED.method
                  THEN EXCLUDED.label ELSE raw.program_users.label END,
     confidence = CASE WHEN raw.program_users.method = EXCLUDED.method
@@ -142,7 +143,7 @@ def user_row(
     program: str,
     record: dict[str, Any],
     paper_id: str,
-    has_fulltext: bool,
+    fulltext_source: str | None,
     label: Label,
     team_grants: list[str],
 ) -> dict[str, object]:
@@ -153,7 +154,8 @@ def user_row(
         "epmc_id": str(record["id"]),
         "pmid": record.get("pmid"),
         "pmcid": record.get("pmcid"),
-        "has_fulltext": has_fulltext,
+        "has_fulltext": fulltext_source is not None,
+        "fulltext_source": fulltext_source,
         "label": label.label,
         "method": METHOD,
         "cues": label.cues,

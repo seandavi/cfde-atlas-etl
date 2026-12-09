@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
 
 from cfde_atlas_etl.flows.program_users import (
@@ -17,7 +19,14 @@ from cfde_atlas_etl.program_users.grants import (
     parse_nih_grant,
     record_grants,
 )
-from cfde_atlas_etl.program_users.label import Mention, find_mentions, label_v1, sentence_cue
+from cfde_atlas_etl.program_users.label import (
+    Mention,
+    find_mentions,
+    label_v1,
+    mentions_in_sections,
+    sentence_cue,
+)
+from cfde_atlas_etl.program_users.lake import load_passages, sections_from_passages
 from cfde_atlas_etl.program_users.programs import Program, load_programs, term_pattern
 
 PROGRAMS = {p.id: p for p in load_programs()}
@@ -256,3 +265,44 @@ def test_fulltext_selection_sample_is_stable_and_excludes_cfde() -> None:
     assert len(read) == 5 and read <= funded - cfde
     assert skipped == set(records) - read
     assert fulltext_selection(program, records, funded, cfde)[0] == read
+
+
+def test_fulltext_selection_lake_makes_non_open_access_readable() -> None:
+    program = PROGRAMS["hubmap"]
+    records = {"pmid:1": {"pmcid": "PMC1", "isOpenAccess": "N"}, "pmid:2": {"pmcid": "PMC2"}}
+    read, _ = fulltext_selection(program, records, set(), set(), lake_pmcids={"PMC1"})
+    assert read == {"pmid:1"}
+
+
+# ---------------------------------------------------------------- PMC lake passages
+
+
+def test_sections_from_passages_maps_bioc_section_types() -> None:
+    secs = sections_from_passages(
+        [
+            ("TITLE", "A title"),
+            ("METHODS", "We downloaded GTEx v8 data."),
+            ("FIG", "GTEx tissues in panel A."),
+            ("COMP_INT", "No conflicts."),
+            (None, None),
+        ]
+    )
+    assert secs["Methods"] == "We downloaded GTEx v8 data."
+    assert secs["Other"] == "GTEx tissues in panel A."
+    assert "No conflicts." in secs[""]
+    found = mentions_in_sections(secs, PROGRAMS["gtex"])
+    assert [(m.section, m.cue) for m in found] == [("Methods", "use"), ("Other", "none")]
+
+
+def test_load_passages_orders_and_keeps_marker_only_articles(tmp_path: Path) -> None:
+    rows = [
+        {"pmcid": "PMC1", "passage_index": 5, "section_type": "RESULTS", "text": "second"},
+        {"pmcid": "PMC1", "passage_index": 2, "section_type": "RESULTS", "text": "first"},
+        {"pmcid": "PMC2", "passage_index": -1, "section_type": None, "text": None},
+    ]
+    path = tmp_path / "p.jsonl"
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    loaded = load_passages(path)
+    assert loaded["PMC1"]["Results"] == "first\nsecond"
+    assert loaded["PMC2"] == {"": ""}
+    assert mentions_in_sections(loaded["PMC2"], PROGRAMS["gtex"]) == []
