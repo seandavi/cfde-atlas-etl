@@ -121,8 +121,12 @@ programs:
     queries:
       - terms: [Kids First, Gabriella Miller Kids First, KidsFirst, kidsfirstdrc]
     team:
-      # Kids First data-resource and engagement awards, and the program's own R03s.
+      # Titles name few Kids First awards (8 cores); abstracts of the program's data-resource
+      # and coordinating awards (U2C, U24, OT2, U54) name it. Kids First R03 analysis grants
+      # are left out: they fund outside investigators to use the data, i.e. users.
       reporter_text: '"Kids First" OR KidsFirst OR "Gabriella Miller"'
+      fields: projecttitle,abstracttext
+      activity_codes: [U2C, U24, OT2, U54, X01]
 
   - id: idg
     name: IDG
