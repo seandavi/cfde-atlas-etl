@@ -487,7 +487,10 @@ COMMENT ON COLUMN analytics.program_users_summary.research_award_incl_unsampled 
 
 
 CREATE VIEW analytics.program_deposits AS
-WITH text_deposits AS (
+WITH c2m2 AS MATERIALIZED (  -- computed once, not per deposit row
+    SELECT DISTINCT identifier FROM analytics.c2m2_dataset_ids
+),
+text_deposits AS (
     SELECT u.program, u.paper_id, u.pmid, u.pmcid, 'text' AS via,
            u.label = 'program_team' AS program_team
     FROM raw.program_users u
@@ -530,7 +533,7 @@ SELECT d.program,
        d.via,
        md.identifiers,
        (SELECT count(*) FROM unnest(md.identifiers) i
-        WHERE i IN (SELECT identifier FROM analytics.c2m2_dataset_ids))   AS identifiers_in_c2m2,
+        WHERE i IN (SELECT identifier FROM c2m2))                         AS identifiers_in_c2m2,
        d.program_team,
        la.au ->> 'fullName'                                               AS last_author,
        graph.person_key(la.au ->> 'lastName', la.au ->> 'firstName')      AS last_author_key,
@@ -585,7 +588,8 @@ COMMENT ON COLUMN analytics.program_deposits.nih_funded IS
 
 
 CREATE VIEW analytics.program_deposits_rollup AS
-WITH d AS (SELECT * FROM analytics.program_deposits),
+WITH d AS MATERIALIZED (SELECT * FROM analytics.program_deposits),
+c2m2 AS MATERIALIZED (SELECT DISTINCT identifier FROM analytics.c2m2_dataset_ids),
 base AS (
     SELECT program, pub_year,
            count(*)                                               AS deposit_papers,
@@ -604,7 +608,7 @@ ics AS (
 ),
 datasets AS (
     SELECT program, pub_year, count(DISTINCT i) AS datasets,
-           count(DISTINCT i) FILTER (WHERE i IN (SELECT identifier FROM analytics.c2m2_dataset_ids))
+           count(DISTINCT i) FILTER (WHERE i IN (SELECT identifier FROM c2m2))
                AS datasets_in_c2m2
     FROM d, unnest(COALESCE(d.identifiers, '{}')) i
     GROUP BY GROUPING SETS ((program, pub_year), (program))
