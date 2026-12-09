@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from typing import Any
+from typing import Any, LiteralString
 
 import psycopg
 
@@ -81,12 +81,14 @@ ON CONFLICT (program, paper_id) DO UPDATE SET
 """
 
 
-async def fetch_all(sql: str, params: dict[str, object] | None = None) -> list[tuple[Any, ...]]:
+async def fetch_all(
+    sql: LiteralString, params: dict[str, object] | None = None
+) -> list[tuple[Any, ...]]:
     async with (
         await psycopg.AsyncConnection.connect(get_settings().database_url) as conn,
         conn.cursor() as cur,
     ):
-        await cur.execute(sql, params)  # type: ignore[arg-type]
+        await cur.execute(sql, params)
         return await cur.fetchall()
 
 
