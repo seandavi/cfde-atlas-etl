@@ -23,7 +23,7 @@ endpoints are missing from `graph.nodes` and should always be empty.
 | dataset | `dataset:<identifier>` (`doi:…`, `mw:ST…`, `lincs:LDG-…`, `exrna:…`, `4dn:…`) | `raw.dataset_mentions` | `identifier`, `resource`, `in_c2m2`, `c2m2_dcc_id` |
 | resource | `resource:<slug>` | `raw.dataset_mentions` | — |
 | person | `person:<last name> <first initial>` | authors (iCite, Europe PMC), RePORTER PIs | `orcids` |
-| org | `org:<lower-cased name>` | author affiliations, RePORTER organizations | — |
+| org | `org:ror:<id>` when ROR chose a match, else `org:<lower-cased name>` | author affiliations, RePORTER organizations, `raw.ror_affiliation_match` | `ror_id`, `country` |
 
 ## Edges
 
@@ -58,12 +58,16 @@ endpoints are missing from `graph.nodes` and should always be empty.
   kept in `props.orcids` but are not the key, because iCite authors have no ORCIDs.
   Fine for "does the reuse paper share an author with the deposit paper", rough for
   counting people.
-- **Organizations** come from `graph.org_name()`, a heuristic that picks the most
-  institution-like comma segment of an affiliation. University of California campuses
-  collapse into one org, and RePORTER's upper-case names (`UNIVERSITY OF CALIFORNIA, SAN
-  DIEGO`) don't always match paper affiliations. ROR matching is #89.
-- **Countries** (`graph.org_country()`) come from the last affiliation segment, with
-  United States detected by name or state + ZIP and a few spellings folded.
+- **Organizations** are ROR organizations (#89) wherever ROR's affiliation matcher
+  chose one for the exact affiliation string (`raw.ror_affiliation_match`, filled by
+  `flows.ror_match`, most frequent strings first, `ROR_MATCH_LIMIT` per run). Unmatched
+  strings fall back to `graph.org_name()`, a heuristic that picks the most
+  institution-like comma segment. So one institution can appear both as `org:ror:…` and
+  as a heuristic `org:…` node until its strings are all matched. ROR chose a match for
+  82% of the first 5,000 strings.
+- **Countries** come from ROR when matched, else `graph.org_country()`: the last
+  affiliation segment, with United States detected by name or state + ZIP and a few
+  spellings folded.
 - **Grant ids** on Europe PMC records are parsed into NIH core project numbers by
   `graph.core_project()`. Non-NIH awards are dropped.
 - **Dataset relations** are the `heuristic-v1` keyword labels from #86: a triage

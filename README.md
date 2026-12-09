@@ -49,6 +49,7 @@ To add a new FOA or core project, edit `config.yaml` and open a PR. The diff is 
 | `flows.pubsearch_run` | Program seed table (RePORTER cores, `analytics.publications`, C2M2, DRC registry, award titles, `pubsearch/programs/<program>.yaml`) → Europe PMC REST | `raw.epmc_runs` + `raw.epmc_queries` + `raw.epmc_hits` → `analytics.pubsearch_runs` / `pubsearch_matrix` / `pubsearch_summary` (+ `pubsearch_current*` latest-run views) |
 | `flows.pubsearch_evidence` | Europe PMC `fullTextXML` for each non-Cites hit with a PMCID (disk cache `EPMC_FULLTEXT_CACHE`) | `raw.epmc_evidence` (exact-match sentence per hit; NULL = API hit not confirmed in text) |
 | `flows.dataset_mentions` | Europe PMC search (core records) for CFDE dataset identifiers (`mentions/registry.py`) + `fullTextXML` for open-access hits (cache `EPMC_FULLTEXT_CACHE`) | `raw.epmc_papers`, `raw.dataset_mention_hits`, `raw.dataset_mentions` → `analytics.dataset_mentions` (+ `analytics.c2m2_dataset_ids`) |
+| `flows.ror_match` | ROR v2 affiliation matcher for author affiliations and RePORTER orgs (incremental, `ROR_MATCH_LIMIT` per run) | `raw.ror_affiliation_match` |
 | `flows.refresh_graph` | Everything above | `graph.nodes` / `graph.edges` (property graph; see [`docs/graph.md`](docs/graph.md)) |
 | `flows.load_all` | Orchestrates everything above in dep order with safe per-flow isolation; runs the pubsearch flows for `PUBSEARCH_PROGRAMS` (opt-in) | — |
 
