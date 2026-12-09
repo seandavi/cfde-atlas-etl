@@ -1,0 +1,326 @@
+[
+  {
+    "input_schema": {
+      "properties": {},
+      "title": "about_dataArguments",
+      "type": "object"
+    },
+    "name": "about_data",
+    "read_only": true
+  },
+  {
+    "input_schema": {
+      "properties": {
+        "identifier": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Canonical id, e.g. 'doi:10.35079/hbm389.pkhl.936' or 'mw:ST000046'.",
+          "title": "Identifier"
+        },
+        "limit": {
+          "default": 100,
+          "maximum": 1000,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "relation": {
+          "anyOf": [
+            {
+              "enum": [
+                "deposit",
+                "reuse",
+                "mixed",
+                "reference",
+                "unclear"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Relation"
+        },
+        "resource": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "metabolomics, sparc, hubmap, sennet, lincs, exrna or 4dn.",
+          "title": "Resource"
+        }
+      },
+      "title": "dataset_mentionsArguments",
+      "type": "object"
+    },
+    "name": "dataset_mentions",
+    "read_only": true
+  },
+  {
+    "input_schema": {
+      "properties": {
+        "name": {
+          "description": "Qualified name, e.g. analytics.citing_grants or graph.edges.",
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "describe_tableArguments",
+      "type": "object"
+    },
+    "name": "describe_table",
+    "read_only": true
+  },
+  {
+    "input_schema": {
+      "properties": {
+        "kind": {
+          "anyOf": [
+            {
+              "enum": [
+                "paper",
+                "grant",
+                "dataset",
+                "resource",
+                "person",
+                "org"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Restrict to one node kind.",
+          "title": "Kind"
+        },
+        "limit": {
+          "default": 20,
+          "maximum": 200,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "query": {
+          "description": "Text to match in node labels or ids (case-insensitive), e.g. 'HuBMAP', 'R03OD032630', 'stanford'.",
+          "title": "Query",
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "title": "find_nodesArguments",
+      "type": "object"
+    },
+    "name": "find_nodes",
+    "read_only": true
+  },
+  {
+    "input_schema": {
+      "properties": {
+        "direction": {
+          "default": "both",
+          "description": "Edges leaving the node, arriving, or both.",
+          "enum": [
+            "out",
+            "in",
+            "both"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "edge_kinds": {
+          "anyOf": [
+            {
+              "items": {
+                "enum": [
+                  "cites",
+                  "funded_by",
+                  "authored",
+                  "affiliated",
+                  "pi_of",
+                  "held_by",
+                  "mentions",
+                  "hosted_by"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Only these edge kinds; omit for all.",
+          "title": "Edge Kinds"
+        },
+        "limit": {
+          "default": 100,
+          "maximum": 1000,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "node_id": {
+          "description": "A node id from find_nodes, e.g. 'grant:R03OD032630'.",
+          "title": "Node Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_id"
+      ],
+      "title": "graph_neighborsArguments",
+      "type": "object"
+    },
+    "name": "graph_neighbors",
+    "read_only": true
+  },
+  {
+    "input_schema": {
+      "properties": {
+        "dst": {
+          "description": "End node id, e.g. 'org:ror:00f54p054'.",
+          "title": "Dst",
+          "type": "string"
+        },
+        "edge_kinds": {
+          "anyOf": [
+            {
+              "items": {
+                "enum": [
+                  "cites",
+                  "funded_by",
+                  "authored",
+                  "affiliated",
+                  "pi_of",
+                  "held_by",
+                  "mentions",
+                  "hosted_by"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Only traverse these edge kinds.",
+          "title": "Edge Kinds"
+        },
+        "max_hops": {
+          "default": 4,
+          "maximum": 6,
+          "minimum": 1,
+          "title": "Max Hops",
+          "type": "integer"
+        },
+        "src": {
+          "description": "Start node id, e.g. 'grant:R03OD032630'.",
+          "title": "Src",
+          "type": "string"
+        }
+      },
+      "required": [
+        "src",
+        "dst"
+      ],
+      "title": "graph_pathsArguments",
+      "type": "object"
+    },
+    "name": "graph_paths",
+    "read_only": true
+  },
+  {
+    "input_schema": {
+      "properties": {
+        "schema": {
+          "anyOf": [
+            {
+              "enum": [
+                "analytics",
+                "graph",
+                "c2m2"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Limit to one schema; omit for all three.",
+          "title": "Schema"
+        }
+      },
+      "title": "list_tablesArguments",
+      "type": "object"
+    },
+    "name": "list_tables",
+    "read_only": true
+  },
+  {
+    "input_schema": {
+      "properties": {
+        "program": {
+          "default": "cfde",
+          "description": "Program slug from the latest pubsearch run, e.g. 'cfde'.",
+          "title": "Program",
+          "type": "string"
+        }
+      },
+      "title": "pubsearch_summaryArguments",
+      "type": "object"
+    },
+    "name": "pubsearch_summary",
+    "read_only": true
+  },
+  {
+    "input_schema": {
+      "properties": {
+        "limit": {
+          "default": 200,
+          "description": "Maximum rows returned (1-5000).",
+          "maximum": 5000,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "sql": {
+          "description": "One read-only statement: SELECT, WITH, TABLE or VALUES. Postgres dialect.",
+          "title": "Sql",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sql"
+      ],
+      "title": "run_queryArguments",
+      "type": "object"
+    },
+    "name": "run_query",
+    "read_only": true
+  }
+]
