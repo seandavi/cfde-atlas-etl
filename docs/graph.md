@@ -1,5 +1,7 @@
 # Graph model (`graph` schema)
 
+A clickable map of every source, the links it creates, and their status (built / in progress / planned) is in [`ecosystem-map.html`](ecosystem-map.html). Open it in a browser; it can export a standalone SVG.
+
 One property graph over everything the ETL knows about CFDE's research impact:
 awardee papers, the papers that cite them, the grants behind both, the datasets
 papers mention (deposit or reuse), and the people and organizations involved.

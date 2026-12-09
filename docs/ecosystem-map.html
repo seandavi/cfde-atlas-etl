@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CFDE evaluation data: how the sources connect</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --ink: #1f2933; --muted: #5b6672; --line: #d9d4c7; --card: #ffffff;
+    --lit: #2f6db5; --ppl: #8a5a9e; --data: #2e8b57; --use: #c26a1b; --out: #5b6672;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color: var(--ink); background: var(--bg); }
+  header { padding: 18px 24px 6px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  header p { margin: 0; color: var(--muted); max-width: 980px; }
+  .wrap { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; padding: 10px 24px 24px; }
+  .stage { background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  svg { display: block; width: 100%; height: auto; }
+  aside { display: flex; flex-direction: column; gap: 12px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 8px; }
+  .legend-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+  .swatch { width: 14px; height: 14px; border-radius: 4px; flex: none; }
+  .status-btn { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 5px 8px; margin: 4px 0; cursor: pointer; font: inherit; text-align: left; }
+  .status-btn span { flex: 1; text-align: left; }
+  .status-btn svg { flex: none; width: 46px; }
+  .status-btn[aria-pressed="false"] { opacity: .45; }
+  #detail h3 { margin: 0 0 4px; font-size: 15px; }
+  #detail .src { color: var(--muted); font-size: 12.5px; }
+  #detail ul { margin: 6px 0 0; padding-left: 18px; }
+  #detail li { margin: 3px 0; }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--line); margin-left: 4px; color: var(--muted); }
+  .node-label { font-weight: 600; font-size: 13px; pointer-events: none; }
+  .node-sub { font-size: 11px; fill: var(--muted); pointer-events: none; }
+  .edge { fill: none; stroke-width: 2.2; }
+  .edge.built { stroke: #3d4852; }
+  .edge.progress { stroke: #3d4852; stroke-dasharray: 7 5; }
+  .edge.planned { stroke: #8f99a3; stroke-dasharray: 2 5; stroke-linecap: round; }
+  .edge-hit { fill: none; stroke: transparent; stroke-width: 14; cursor: pointer; }
+  .edge-label { font-size: 11px; fill: #3d4852; pointer-events: none; paint-order: stroke; stroke: #fff; stroke-width: 4px; }
+  g.node { cursor: pointer; }
+  g.node rect { stroke-width: 2; }
+  .dim { opacity: .14; }
+  .zone-label { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  button.dl { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 6px 10px; cursor: pointer; font: inherit; }
+  footer { color: var(--muted); font-size: 12px; padding: 0 24px 20px; }
+  @media (max-width: 1100px) { .wrap { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>CFDE evaluation data: how the sources connect</h1>
+  <p>Boxes are the kinds of things in the <code>graph</code> schema; arrows are the links between them, labeled with what creates each link. Click a box or an arrow for its sources and the issue that tracks it. Solid = built and refreshed weekly; dashed = in progress; dotted = planned.</p>
+</header>
+<div class="wrap">
+  <div class="stage"><svg id="map" viewBox="0 0 1200 760" role="img" aria-label="Network diagram of CFDE evaluation data sources"></svg></div>
+  <aside>
+    <div class="panel" id="detail"><h3>Pick a box or an arrow</h3><p class="src">Details, sources and tracking issues appear here.</p></div>
+    <div class="panel">
+      <h2>Link status</h2>
+      <div id="status"></div>
+    </div>
+    <div class="panel">
+      <h2>Areas</h2>
+      <div id="areas"></div>
+    </div>
+    <div class="panel"><button class="dl" id="download">Download SVG</button></div>
+  </aside>
+</div>
+<footer>Generated for seandavi/cfde-atlas-etl (docs/ecosystem-map.html), 2026-12-09. Counts are from cfde_atlas_dev on that date.</footer>
+<script>
+const AREAS = {
+  lit:  { label: "Literature & funding", color: "var(--lit)",  fill: "#eaf1fa" },
+  ppl:  { label: "People & places",      color: "var(--ppl)",  fill: "#f3ecf6" },
+  data: { label: "Data & resources",     color: "var(--data)", fill: "#e8f4ed" },
+  use:  { label: "Use of tools & sites", color: "var(--use)",  fill: "#fbefe3" },
+  out:  { label: "Consumers",            color: "var(--out)",  fill: "#eef0f2" },
+};
+const STATUS = {
+  built:    { label: "Built, refreshed weekly", dash: "" },
+  progress: { label: "In progress",             dash: "7 5" },
+  planned:  { label: "Planned",                 dash: "2 5" },
+};
+
+// x, y are box centers in the 1200 x 760 viewBox.
+const NODES = [
+  { id: "program",  area: "data", x: 1060, y: 80,  label: "Common Fund program", sub: "17 programs: GTEx, LINCS, HMP…",
+    note: "Curated list with name variants and each program's own grants (programs.yaml, #95)." },
+  { id: "resource", area: "data", x: 1060, y: 240, label: "Data resource", sub: "DCC portal, e.g. HuBMAP, MW",
+    note: "The portals that host datasets. Today: Metabolomics Workbench, SPARC, HuBMAP, SenNet, LINCS, exRNA, 4DN." },
+  { id: "dataset",  area: "data", x: 800,  y: 360, label: "Dataset", sub: "3,026 identifiers",
+    note: "A deposited dataset, keyed by its DOI or resource ID (doi:10.35079/…, mw:ST000046, lincs:LDG-1202). 1,054 match a C2M2 record." },
+  { id: "c2m2",     area: "data", x: 1060, y: 540, label: "C2M2 content", sub: "assay · anatomy · disease · species",
+    note: "What is in the data, from the DCCs' C2M2 submissions. Has no publications, funding or people." },
+  { id: "paper",    area: "lit",  x: 420,  y: 300, label: "Paper", sub: "16k papers",
+    note: "CFDE awardee papers, the papers citing them, Europe PMC search hits, and papers mentioning datasets. Full text from Europe PMC and the PMC corpus in cdsci-lake." },
+  { id: "grant",    area: "lit",  x: 170,  y: 170, label: "NIH grant", sub: "13k core projects (91 CFDE)",
+    note: "NIH RePORTER core project numbers; CFDE grants flagged." },
+  { id: "ic",       area: "lit",  x: 170,  y: 50,  label: "Institute & dollars", sub: "administering IC · FY award $",
+    note: "RePORTER fiscal-year records: administering institute, mechanism, award amount." },
+  { id: "person",   area: "ppl",  x: 360,  y: 600, label: "Person", sub: "69k · ORCID where known",
+    note: "Authors and PIs. Keyed by last name + initial today; ORCID iDs from Europe PMC and (planned) Pennsieve contributors." },
+  { id: "org",      area: "ppl",  x: 140,  y: 470, label: "Institution", sub: "9.2k (85% ROR)",
+    note: "Affiliations and grantee organizations, matched to ROR (#89)." },
+  { id: "tool",     area: "use",  x: 800,  y: 630, label: "Software & MCP servers", sub: "GlyGen · PWB · PerturbSeqr · DRC · ours",
+    note: "CFDE programs' MCP servers behind the gateway cfde-mcp.cancerdatasci.org, plus GitHub repositories of CFDE tools." },
+  { id: "usage",    area: "use",  x: 1060, y: 700, label: "Usage signals", sub: "GA4 · MCP calls · GitHub · downloads",
+    note: "Web analytics of CFDE sites, per-call MCP telemetry from the gateway, GitHub activity and package downloads." },
+  { id: "agent",    area: "out",  x: 520,  y: 705, label: "Atlas agent & reports", sub: "cfde-atlas-agent.cancerdatasci.org",
+    note: "The Pi Durable agent reads all of the above through the data MCP server (graph, analytics, C2M2) and the gateway, and writes reports with provenance." },
+];
+
+const EDGES = [
+  { s: "paper", t: "grant", label: "funded by", status: "built", src: "RePORTER publication links; Europe PMC grant lists", issue: "#87", n: "30.7k links" },
+  { s: "paper", t: "paper", label: "cites", status: "built", src: "iCite", issue: "#87", n: "13.1k links" },
+  { s: "grant", t: "ic", label: "administered by · $", status: "built", src: "RePORTER project records (fixed in #85)", issue: "#85", n: "72.6k project-years" },
+  { s: "grant", t: "org", label: "held by", status: "built", src: "RePORTER + ROR", issue: "#89", n: "9.0k links" },
+  { s: "person", t: "paper", label: "authored", status: "built", src: "iCite, Europe PMC author lists", issue: "#87", n: "153k links" },
+  { s: "person", t: "org", label: "affiliated", status: "built", src: "Author affiliations matched to ROR", issue: "#89", n: "143k links" },
+  { s: "person", t: "grant", label: "PI of", status: "built", src: "RePORTER", issue: "#87", n: "12.9k links" },
+  { s: "paper", t: "dataset", label: "deposits / reuses", status: "built", src: "Europe PMC full text, identifier patterns, keyword labels (heuristic-v1)", issue: "#86", n: "3.4k mentions" },
+  { s: "dataset", t: "resource", label: "hosted by", status: "built", src: "Identifier registry", issue: "#86", n: "3.0k links" },
+  { s: "dataset", t: "c2m2", label: "described in C2M2", status: "progress", src: "Join on DOI / study ID (analytics.c2m2_dataset_ids); not yet a graph edge", issue: "#87" },
+  { s: "resource", t: "program", label: "part of", status: "progress", src: "Curated program list", issue: "#95" },
+  { s: "paper", t: "program", label: "uses (Methods) · impact tier", status: "progress", src: "Europe PMC Methods search + PMC full text (cdsci-lake); pubsearch PPST tiers (built)", issue: "#95, pubsearch" },
+  { s: "dataset", t: "paper", label: "described by (deposit record)", status: "planned", src: "Metabolomics Workbench mwTab publications; Pennsieve externalPublications (IsDescribedBy)", issue: "#98, #99" },
+  { s: "dataset", t: "dataset", label: "derived from", status: "planned", src: "Pennsieve externalPublications (IsDerivedFrom)", issue: "#99" },
+  { s: "dataset", t: "org", label: "deposited by", status: "planned", src: "Metabolomics Workbench institute; Pennsieve organization", issue: "#98, #99" },
+  { s: "dataset", t: "grant", label: "funded by", status: "planned", src: "Metabolomics Workbench funding source (grant numbers)", issue: "#98" },
+  { s: "person", t: "dataset", label: "contributed (ORCID)", status: "planned", src: "Pennsieve contributors with ORCID", issue: "#99" },
+  { s: "tool", t: "resource", label: "MCP server of", status: "built", src: "CFDE MCP gateway", issue: "cfde-mcp-analytics" },
+  { s: "usage", t: "tool", label: "calls · views · stars", status: "built", src: "Gateway telemetry (ClickHouse), GA4, GitHub", issue: "cfde-mcp-analytics" },
+  { s: "agent", t: "tool", label: "queries via MCP", status: "built", src: "Data MCP server over graph + analytics (#96); gateway servers", issue: "#96, cfde-atlas#84" },
+];
+
+const W = 214, H = 58;
+const svg = document.getElementById("map");
+const NS = "http://www.w3.org/2000/svg";
+const el = (name, attrs = {}, parent = svg) => {
+  const e = document.createElementNS(NS, name);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  parent.appendChild(e);
+  return e;
+};
+const byId = Object.fromEntries(NODES.map((n) => [n.id, n]));
+const visible = { built: true, progress: true, planned: true };
+
+// Arrowheads per status.
+const defs = el("defs");
+for (const [k, color] of [["built", "#3d4852"], ["progress", "#3d4852"], ["planned", "#8f99a3"]]) {
+  const m = el("marker", { id: `arrow-${k}`, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, defs);
+  el("path", { d: "M0,0 L10,5 L0,10 z", fill: color }, m);
+}
+
+// Point where the line from box center (cx,cy) toward (tx,ty) leaves the box.
+function boxExit(n, tx, ty, pad = 4) {
+  const dx = tx - n.x, dy = ty - n.y;
+  const sx = (W / 2 + pad) / Math.abs(dx || 1e-9), sy = (H / 2 + pad) / Math.abs(dy || 1e-9);
+  const k = Math.min(sx, sy);
+  return [n.x + dx * k, n.y + dy * k];
+}
+
+const edgeEls = [];
+const gEdges = el("g");
+const gLabels = el("g");
+const gNodes = el("g");
+
+function edgePath(e) {
+  const a = byId[e.s], b = byId[e.t];
+  if (e.s === e.t) {
+    // Self-loop above the box.
+    const x = a.x, y = a.y - H / 2;
+    return { d: `M ${x - 30} ${y} C ${x - 60} ${y - 70}, ${x + 60} ${y - 70}, ${x + 30} ${y}`, lx: x, ly: y - 56 };
+  }
+  // Slight curve so opposite-direction pairs don't overlap.
+  const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+  const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+  const bend = 26;
+  const cx = mx - (dy / len) * bend, cy = my + (dx / len) * bend;
+  const [x1, y1] = boxExit(a, cx, cy);
+  const [x2, y2] = boxExit(b, cx, cy, 8);
+  return { d: `M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}`, lx: (x1 + 2 * cx + x2) / 4, ly: (y1 + 2 * cy + y2) / 4 };
+}
+
+for (const e of EDGES) {
+  const { d, lx, ly } = edgePath(e);
+  const path = el("path", { d, class: `edge ${e.status}`, "marker-end": `url(#arrow-${e.status})` }, gEdges);
+  const hit = el("path", { d, class: "edge-hit" }, gEdges);
+  const label = el("text", { x: lx, y: ly + 4, "text-anchor": "middle", class: "edge-label" }, gLabels);
+  label.textContent = e.label;
+  hit.addEventListener("click", () => showEdge(e));
+  hit.addEventListener("mouseenter", () => highlight(new Set([e.s, e.t]), new Set([e])));
+  hit.addEventListener("mouseleave", () => highlight(null));
+  edgeEls.push({ e, path, hit, label });
+}
+
+const nodeEls = {};
+for (const n of NODES) {
+  const area = AREAS[n.area];
+  const g = el("g", { class: "node", tabindex: 0, role: "button", "aria-label": n.label }, gNodes);
+  el("rect", { x: n.x - W / 2, y: n.y - H / 2, width: W, height: H, rx: 12, fill: area.fill, stroke: area.color }, g);
+  const t1 = el("text", { x: n.x, y: n.y - 4, "text-anchor": "middle", class: "node-label" }, g);
+  t1.textContent = n.label;
+  const t2 = el("text", { x: n.x, y: n.y + 14, "text-anchor": "middle", class: "node-sub" }, g);
+  t2.textContent = n.sub;
+  g.addEventListener("click", () => showNode(n));
+  g.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); showNode(n); } });
+  g.addEventListener("mouseenter", () => {
+    const es = new Set(EDGES.filter((e) => e.s === n.id || e.t === n.id));
+    highlight(new Set([n.id, ...[...es].flatMap((e) => [e.s, e.t])]), es);
+  });
+  g.addEventListener("mouseleave", () => highlight(null));
+  nodeEls[n.id] = g;
+}
+
+function highlight(nodes, edges) {
+  for (const [id, g] of Object.entries(nodeEls)) g.classList.toggle("dim", !!nodes && !nodes.has(id));
+  for (const { e, path, label } of edgeEls) {
+    const off = !visible[e.status] || (!!edges && !edges.has(e));
+    path.classList.toggle("dim", off); label.classList.toggle("dim", off);
+  }
+}
+
+const detail = document.getElementById("detail");
+const statusTag = (s) => `<span class="tag">${STATUS[s].label}</span>`;
+function showEdge(e) {
+  detail.innerHTML = `<h3>${byId[e.s].label} → ${byId[e.t].label}</h3>
+    <p><strong>${e.label}</strong>${statusTag(e.status)}</p>
+    <p class="src"><strong>Source:</strong> ${e.src}</p>
+    ${e.n ? `<p class="src"><strong>Size:</strong> ${e.n}</p>` : ""}
+    <p class="src"><strong>Tracked in:</strong> ${e.issue}</p>`;
+}
+function showNode(n) {
+  const out = EDGES.filter((e) => e.s === n.id), inn = EDGES.filter((e) => e.t === n.id && e.s !== n.id);
+  const li = (e, dir) => `<li>${dir === "out" ? `${e.label} → <strong>${byId[e.t].label}</strong>` : `<strong>${byId[e.s].label}</strong> ${e.label} →`}${statusTag(e.status)}</li>`;
+  detail.innerHTML = `<h3>${n.label}</h3><p class="src">${n.sub}</p><p>${n.note}</p>
+    <ul>${out.map((e) => li(e, "out")).join("")}${inn.map((e) => li(e, "in")).join("")}</ul>`;
+}
+
+// Legends.
+const statusDiv = document.getElementById("status");
+for (const [k, v] of Object.entries(STATUS)) {
+  const b = document.createElement("button");
+  b.className = "status-btn"; b.setAttribute("aria-pressed", "true");
+  b.innerHTML = `<svg width="46" height="10"><line x1="0" y1="5" x2="46" y2="5" stroke="${k === "planned" ? "#8f99a3" : "#3d4852"}" stroke-width="2.2" stroke-dasharray="${v.dash}" stroke-linecap="round"/></svg><span>${v.label} (${EDGES.filter((e) => e.status === k).length})</span>`;
+  b.addEventListener("click", () => { visible[k] = !visible[k]; b.setAttribute("aria-pressed", String(visible[k])); highlight(null); });
+  statusDiv.appendChild(b);
+}
+const areaDiv = document.getElementById("areas");
+for (const v of Object.values(AREAS)) {
+  areaDiv.insertAdjacentHTML("beforeend", `<div class="legend-row"><span class="swatch" style="background:${v.fill};border:2px solid ${v.color}"></span>${v.label}</div>`);
+}
+
+// Download the diagram as a standalone SVG (with a legend baked in).
+document.getElementById("download").addEventListener("click", () => {
+  const clone = svg.cloneNode(true);
+  clone.setAttribute("xmlns", NS);
+  clone.setAttribute("viewBox", "0 0 1200 860");
+  const css = [...document.styleSheets[0].cssRules].map((r) => r.cssText).join("\n")
+    .replace(/var\(--(\w+)\)/g, (_, v) => getComputedStyle(document.documentElement).getPropertyValue(`--${v}`).trim());
+  const style = document.createElementNS(NS, "style"); style.textContent = css; clone.insertBefore(style, clone.firstChild);
+  const lg = document.createElementNS(NS, "g"); lg.setAttribute("transform", "translate(30 790)");
+  let x = 0;
+  for (const [k, v] of Object.entries(STATUS)) {
+    lg.insertAdjacentHTML("beforeend", `<line x1="${x}" y1="0" x2="${x + 40}" y2="0" stroke="${k === "planned" ? "#8f99a3" : "#3d4852"}" stroke-width="2.2" stroke-dasharray="${v.dash}"/><text x="${x + 48}" y="4" font-size="12">${v.label}</text>`);
+    x += 230;
+  }
+  x = 0;
+  for (const v of Object.values(AREAS)) {
+    const color = v.color.replace(/var\(--(\w+)\)/, (_, n) => getComputedStyle(document.documentElement).getPropertyValue(`--${n}`).trim());
+    lg.insertAdjacentHTML("beforeend", `<rect x="${x}" y="22" width="14" height="14" rx="3" fill="${v.fill}" stroke="${color}" stroke-width="2"/><text x="${x + 20}" y="34" font-size="12">${v.label}</text>`);
+    x += 210;
+  }
+  clone.appendChild(lg);
+  const blob = new Blob([new XMLSerializer().serializeToString(clone)], { type: "image/svg+xml" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "cfde-ecosystem-map.svg"; a.click();
+});
+
+showNode(byId.dataset);
+</script>
+</body>
+</html>
