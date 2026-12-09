@@ -1,4 +1,5 @@
 # Data MCP server (#96) at https://cfde-atlas-mcp.cancerdatasci.org/mcp
+# DNS is orange-cloud (proxied), so Traefik serves the Cloudflare Origin cert (no certresolver).
 #
 # deploy/mcp/.env (gitignored) holds MCP_DATABASE_URL for the read-only role:
 #   MCP_DATABASE_URL=postgresql://cfde_atlas_mcp_ro:<GSM cfde-atlas-mcp-ro-db-password-onclappc02>@pg_main:5432/cfde_atlas_dev
@@ -23,7 +24,6 @@ services:
       - "traefik.http.routers.cfde-atlas-mcp.rule=Host(`cfde-atlas-mcp.cancerdatasci.org`)"
       - "traefik.http.routers.cfde-atlas-mcp.entrypoints=websecure"
       - "traefik.http.routers.cfde-atlas-mcp.tls=true"
-      - "traefik.http.routers.cfde-atlas-mcp.tls.certresolver=cloudflare"
       - "traefik.http.services.cfde-atlas-mcp.loadbalancer.server.port=8000"
 
 networks:
