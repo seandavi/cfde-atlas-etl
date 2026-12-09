@@ -68,3 +68,70 @@ endpoints are missing from `graph.nodes` and should always be empty.
   `graph.core_project()`. Non-NIH awards are dropped.
 - **Dataset relations** are the `heuristic-v1` keyword labels from #86: a triage
   signal, not a verdict.
+
+## Graph-pattern queries with DuckPGQ (#88)
+
+`scripts/graph_pgq.py` attaches Postgres read-only, copies `graph.*` into DuckDB
+(one table per node and edge kind, with the props the queries use as typed columns),
+declares a SQL/PGQ `PROPERTY GRAPH cfde`, and runs `sql/graph/*.sql`:
+
+```bash
+uv run --extra graph python -m cfde_atlas_etl.scripts.graph_pgq             # all queries
+uv run --extra graph python -m cfde_atlas_etl.scripts.graph_pgq --query 02_outside_reuse
+uv run --extra graph python -m cfde_atlas_etl.scripts.graph_pgq --shell     # REPL with `con`
+```
+
+The load takes a few seconds, so building into memory each time is fine.
+
+### Results (2026-12-08)
+
+**Q1, second-generation reach** (`01_second_generation_reach.sql`): CFDE grant →
+awardee paper → citing paper → the citing paper's NIH grant → that grant's org. Top
+three: R03OD032630 (809 citing papers, 2,266 downstream grants, 273 orgs), U24OD038424
+(563 / 1,258 / 230), OT2OD030544 (382 / 1,188 / 209).
+
+**Q2, is reuse by outsiders** (`02_outside_reuse.sql`): papers whose mention reads as
+reuse (`reuse` or `mixed`), split by whether an author also wrote a deposit paper for the
+same dataset.
+
+| resource | reuse papers | outside | self | no deposit paper seen |
+|---|---|---|---|---|
+| metabolomics | 179 | 25 | 23 | 131 |
+| 4dn | 82 | 12 | 2 | 68 |
+| hubmap | 10 | 2 | 1 | 7 |
+| sparc, exrna, lincs | 7 | 0 | 0 | 7 |
+
+Most reuse papers cite a dataset whose deposit paper isn't in the corpus (it predates
+the identifier, isn't open access, or cites only the portal), so "outside" is a floor.
+
+**Q3, who deposits** (`03_depositor_diversity.sql`): last authors of papers whose
+mention reads as a deposit.
+
+| resource | deposit papers | last authors | orgs | countries | non-US share |
+|---|---|---|---|---|---|
+| metabolomics | 1,212 | 913 | 670 | ~100 | 0.54 |
+| 4dn | 57 | 49 | 48 | 14 | 0.35 |
+| sparc | 43 | 34 | 29 | 5 | 0.16 |
+| hubmap | 10 | 9 | 9 | 1 | 0 |
+| exrna / sennet / lincs | 17 | 15 | 16 | 1 | 0 |
+
+The country count is inflated by unparsed affiliation tails until #89.
+
+### Verdict on DuckPGQ
+
+- **Good for exploration.** Path patterns such as Q1's five-hop chain read far better
+  than the equivalent join chain, and nothing touches the Postgres the atlas reads.
+- **Fragile to use.** We hit four problems in one afternoon:
+  - It needs DuckDB 1.3.x. There is no build for 1.4.x, and on 2.x the extension loads
+    but its parser hook never fires, so the `graph` extra pins `duckdb>=1.3,<1.4`.
+  - A `->` inside a `--` comment is a parse error; the runner strips comments.
+  - Several `GRAPH_TABLE`s in one statement trigger an internal assertion, so Q2
+    materializes each into a temp table.
+  - Every pattern element needs a label, `(a:person)` even when `a` is already bound.
+- **Most questions end in SQL anyway.** Negation ("no shared author"), per-paper
+  rollups and pivots all happen after `GRAPH_TABLE`.
+
+Recommendation: keep `graph.*` in Postgres as the model, keep the DuckPGQ runner for
+ad hoc path exploration, and write production metrics (atlas and CoC numbers) as
+plain SQL views over `graph.edges`. Revisit Apache AGE or native SQL/PGQ only if the
+atlas chat itself needs path queries.
