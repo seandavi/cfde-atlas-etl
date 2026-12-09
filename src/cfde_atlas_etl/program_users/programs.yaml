@@ -177,12 +177,18 @@ programs:
 
   - id: glygen
     name: GlyGen
-    # 183 hits; benchmark 14. Most are glycoproteomics methods citing GlyGen as a knowledgebase;
-    # the benchmark's query must have been narrower (glygen.org alone gives 7).
+    # Bare "GlyGen" gives 183 hits, mostly "Top Tip C18 tips (Glygen Corporation, Columbia,
+    # MD)" in proteomics sample prep. With those NOT terms 23 (on 2026-12-09); benchmark 14.
     queries:
       - terms: [GlyGen]
+        not_terms: [Glygen Corporation, Glygen Corp, Top Tip, TopTip, C18, Columbia MD,
+                    Columbia Maryland, desalted, desalting]
+    text_not: '(?i)Glygen Corp|Top.?Tip|Columbia, M(?:D|aryland)'
     team:
       reporter_text: 'GlyGen'
+      # The Common Fund U01 (its RePORTER records left are supplements) and the NIGMS R24
+      # that took GlyGen over.
+      core_projects: [U01GM125267, R24GM146616]
 
   - id: sparc
     name: SPARC
