@@ -1,0 +1,234 @@
+# Common Fund programs for flows.program_users (#95), the 17 in the benchmark
+# "Users of Common Fund data by funding institute" (CF_users_by_IC_report.pdf, 2026-12-03).
+# Loaded and validated by program_users/programs.py. Hand-curated; the diff is the audit trail.
+#
+# Keys
+#   id         short slug; raw.program_users.program
+#   name       display name
+#   resource   raw.dataset_mentions.resource slug for the program's repository (deposits), if any
+#   queries    Europe PMC queries. Each renders through sources.epmc.build_query in the Methods
+#              section with FIRST_PDATE 2023-2026, then `NOT SRC:PPR` (no preprints):
+#                terms      OR-ed names
+#                and_terms  optional, OR-ed, also in Methods
+#                not_terms  optional, OR-ed, also in Methods (other meanings of the name)
+#   text       extra regexes (Python syntax) that find the program in a JATS sentence. Every
+#              query term is a pattern too: case-sensitive when it has no space and an upper-case
+#              letter (acronyms like GTEx), case-insensitive otherwise.
+#   text_not   regex; a sentence matching it uses the name in another meaning and is ignored
+#   fulltext   all (default) | nih_funded: which open-access papers get full text fetched
+#   fulltext_sample  optional N: read full text for a fixed random N of the NIH-funded,
+#              non-CFDE open-access papers only (stable hash order), and scale the use rate
+#              (analytics.program_users_summary.users_est)
+#   team       program-team grants, looked up in NIH RePORTER (all fiscal years):
+#                reporter_text   RePORTER advanced_text_search string
+#                fields          RePORTER search fields (default projecttitle)
+#                activity_codes  optional activity-code filter (used with abstract search)
+#                core_projects   curated extra core project numbers
+#              A RePORTER record counts only when OD (Common Fund) money funds it, its title is
+#              not a supplement, and its core project is not a CFDE award (raw.reporter_projects).
+#
+# Hit counts below: Europe PMC, Methods, 2023-2026, no preprints, on 2026-12-09, against the
+# benchmark's "Papers 2023-26" column. The benchmark's own queries ("as in the reuse report")
+# were not published with it.
+
+programs:
+  - id: gtex
+    name: GTEx
+    # 12,987 hits; benchmark 12,978.
+    queries:
+      - terms: [GTEx, Genotype-Tissue Expression]
+    # ~13k papers: only NIH-funded open-access papers get full text (the benchmark checked
+    # NIH-funded papers only).
+    fulltext: nih_funded
+    # The benchmark checked a random 400 of 2,436 NIH-funded papers; so do we.
+    fulltext_sample: 400
+    team:
+      # GTEx LDACC/eQTL analysis R01s (R01MH0909xx, R01MH1018xx), U01HG0075xx/76xx, U41HG009494.
+      reporter_text: 'GTEx OR "Genotype-Tissue Expression"'
+
+  - id: lincs
+    name: LINCS
+    # "LINCS" alone gives 5,137 hits: GROMACS's LINear Constraint Solver in molecular-dynamics
+    # methods, and an unrelated peer-recovery program. With the NOT terms 586; benchmark 676.
+    queries:
+      - terms: [LINCS, Library of Integrated Network-Based Cellular Signatures]
+        not_terms: [GROMACS, molecular dynamics, LINear Constraint Solver, constraint algorithm,
+                    bond lengths, constrained, peer recovery]
+    text: ['\biLINCS\b', '\bL1000\b']
+    text_not: '(?i)constrain|GROMACS|bond length|molecular dynamics|LINear Constraint|peer|recovery coach|microsimulation|SHAKE'
+    resource: lincs
+    team:
+      # LINCS DCIC U01HG008699, U54HL127366 (Broad LINCS), U01HL111561 (LIFE), ...
+      reporter_text: 'LINCS OR "Library of Integrated Network-based Cellular Signatures"'
+
+  - id: komp2
+    name: KOMP2
+    # "KOMP2" alone 43; with the program name, KOMP Repository and IMPC portal 248;
+    # benchmark 211. Bare "KOMP" (610) also hits an unrelated Norwegian tablet study.
+    queries:
+      - terms: [KOMP2, Knockout Mouse Phenotyping, KOMP Repository, mousephenotype.org]
+    text: ['\bKOMP\b', '(?i)knockout mouse project']
+    team:
+      # U42OD011175 (KOMP Phase II mouse production), U54HG006332 / U54HG006364 (phenotyping).
+      reporter_text: 'KOMP2 OR "Knockout Mouse Phenotyping" OR KOMP'
+
+  - id: hmp
+    name: HMP
+    # 522 hits; benchmark 528.
+    queries:
+      - terms: [Human Microbiome Project, iHMP, HMP2, Integrative Human Microbiome Project,
+                HMP DACC, hmpdacc]
+    text: ['\bi?HMP2?\b']
+    team:
+      # U01HG004866 (HMP DACC), U54AI084844 (reference genomes), R01HG0059xx demonstration projects.
+      reporter_text: '"Human Microbiome Project" OR iHMP OR HMP'
+
+  - id: 4dn
+    name: 4DN
+    # "4DN" alone 190 (benchmark 185); "4D Nucleome" adds 87 papers that never write "4DN".
+    queries:
+      - terms: [4DN, 4D Nucleome]
+    text: ['(?i)\b4D[ -]?Nucleome\b']
+    resource: 4dn
+    team:
+      reporter_text: '4DN OR "4D Nucleome"'
+
+  - id: metabolomics
+    name: Metabolomics Workbench
+    # 429 hits; benchmark 416.
+    queries:
+      - terms: [Metabolomics Workbench]
+    resource: metabolomics
+    team:
+      reporter_text: '"Metabolomics Workbench" OR "Metabolomics Data Repository" OR "Common Fund Metabolomics"'
+
+  - id: hubmap
+    name: HuBMAP
+    # 133 hits; benchmark 130.
+    queries:
+      - terms: [HuBMAP, Human BioMolecular Atlas Program]
+    resource: hubmap
+    team:
+      # Tissue-mapping centers are titled by organ ("Kidney single cell and spatial ..."), so
+      # titles miss most; search abstracts and keep the consortium's award types.
+      reporter_text: 'HuBMAP OR "Human BioMolecular Atlas"'
+      fields: projecttitle,abstracttext
+      activity_codes: [OT2, OT3, U54, UG3, UH3, U01, U24]
+
+  - id: kidsfirst
+    name: Kids First
+    # 91 hits; benchmark 86.
+    queries:
+      - terms: [Kids First, Gabriella Miller Kids First, KidsFirst, kidsfirstdrc]
+    team:
+      # Titles name few Kids First awards (8 cores); abstracts of the program's data-resource
+      # and coordinating awards (U2C, U24, OT2, U54) name it. Kids First R03 analysis grants
+      # are left out: they fund outside investigators to use the data, i.e. users.
+      reporter_text: '"Kids First" OR KidsFirst OR "Gabriella Miller"'
+      fields: projecttitle,abstracttext
+      activity_codes: [U2C, U24, OT2, U54, X01]
+
+  - id: idg
+    name: IDG
+    # Bare "IDG" (208) and "TCRD" (T-cell receptor ...) are ambiguous; "Pharos" (973) is also a
+    # name used elsewhere, so it needs a target-biology qualifier. 94 + 50 hits (overlapping);
+    # benchmark 107.
+    queries:
+      - terms: [Illuminating the Druggable Genome, pharos.nih.gov, Target Central Resource Database,
+                Pharos database, Pharos web]
+      - terms: [Pharos]
+        and_terms: [druggable, Tdark, Tchem, Tbio, Tclin, target development level]
+    text: ['\bIDG\b', '\bTCRD\b', '(?i)druggable genome']
+    team:
+      reporter_text: '"Illuminating the Druggable Genome" OR IDG OR Pharos OR "Druggable Genome"'
+
+  - id: motrpac
+    name: MoTrPAC
+    # 38 hits; benchmark 35.
+    queries:
+      - terms: [MoTrPAC, Molecular Transducers of Physical Activity]
+    team:
+      reporter_text: 'MoTrPAC OR "Molecular Transducers of Physical Activity"'
+
+  - id: bridge2ai
+    name: Bridge2AI
+    # 25 hits; benchmark 25.
+    queries:
+      - terms: [Bridge2AI, Bridge to Artificial Intelligence]
+    team:
+      reporter_text: 'Bridge2AI OR "Bridge to Artificial Intelligence"'
+
+  - id: sennet
+    name: SenNet
+    # 18 hits; benchmark 11.
+    queries:
+      - terms: [SenNet, Cellular Senescence Network]
+    resource: sennet
+    team:
+      reporter_text: 'SenNet OR "Cellular Senescence Network"'
+      fields: projecttitle,abstracttext
+      activity_codes: [U54, U24, U01, OT2, UG3, UH3]
+
+  - id: exrna
+    name: exRNA
+    # 22 hits; benchmark 22. Bare "exRNA" is the molecule (extracellular RNA), not the program.
+    queries:
+      - terms: [exRNA Atlas, Extracellular RNA Communication, exRNA portal, exrna-atlas.org]
+    text: ['(?i)exRNA (?:Research )?(?:Atlas|portal)', '(?i)\bERCC\b.{0,40}exRNA']
+    resource: exrna
+    team:
+      reporter_text: '"Extracellular RNA" OR exRNA'
+
+  - id: glygen
+    name: GlyGen
+    # Bare "GlyGen" gives 183 hits, mostly "Top Tip C18 tips (Glygen Corporation, Columbia,
+    # MD)" in proteomics sample prep. With those NOT terms 23 (on 2026-12-09); benchmark 14.
+    queries:
+      - terms: [GlyGen]
+        not_terms: [Glygen Corporation, Glygen Corp, Top Tip, TopTip, C18, Columbia MD,
+                    Columbia Maryland, desalted, desalting]
+    text_not: '(?i)Glygen Corp|Top.?Tip|Columbia, M(?:D|aryland)'
+    team:
+      reporter_text: 'GlyGen'
+      # The Common Fund U01 (its RePORTER records left are supplements) and the NIGMS R24
+      # that took GlyGen over.
+      core_projects: [U01GM125267, R24GM146616]
+
+  - id: sparc
+    name: SPARC
+    # Bare "SPARC" (1,108) is mostly the osteonectin gene. Program names 21, plus "SPARC" with a
+    # platform qualifier 8; benchmark 26.
+    queries:
+      - terms: [SPARC Portal, sparc.science, Stimulating Peripheral Activity to Relieve Conditions]
+      - terms: [SPARC]
+        and_terms: [Pennsieve, o2S2PARC, oSPARC, Common Fund, sparc.science]
+    text: ['\bSPARC\b', '\bo2S2PARC\b', '\boSPARC\b']
+    text_not: '(?i)osteonectin|secreted protein acidic|SPARC[ -](?:gene|protein|expression|knock|null|mRNA|level|antibod)|SPARCL'
+    resource: sparc
+    team:
+      reporter_text: 'SPARC OR "Stimulating Peripheral Activity"'
+      fields: projecttitle,abstracttext
+      activity_codes: [OT2, OT3, OT1, U01, U18, U24, U41, R43, R44]
+
+  - id: scge
+    name: SCGE
+    # "SCGE" alone (148) is mostly single-cell gel electrophoresis (comet assay).
+    # Program name 1 hit; benchmark 3.
+    queries:
+      - terms: [Somatic Cell Genome Editing, SCGE Toolkit, scge.mcw.edu]
+    text: ['\bSCGE\b']
+    text_not: '(?i)comet|electrophoresis|single[- ]cell gel'
+    team:
+      reporter_text: '"Somatic Cell Genome Editing" OR SCGE'
+      fields: projecttitle,abstracttext
+      activity_codes: [U01, U19, U24, U42, UG3, UH3, OT2]
+
+  - id: smaht
+    name: SMaHT
+    # 12 hits; benchmark 7.
+    queries:
+      - terms: [SMaHT, Somatic Mosaicism across Human Tissues]
+    team:
+      reporter_text: 'SMaHT OR "Somatic Mosaicism across Human Tissues"'
+      fields: projecttitle,abstracttext
+      activity_codes: [UM1, U24, U01, OT2, UG3, UH3, U54]
