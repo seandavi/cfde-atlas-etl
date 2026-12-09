@@ -591,7 +591,7 @@ CREATE VIEW analytics.program_deposits_rollup AS
 WITH d AS MATERIALIZED (SELECT * FROM analytics.program_deposits),
 c2m2 AS MATERIALIZED (SELECT DISTINCT identifier FROM analytics.c2m2_dataset_ids),
 base AS (
-    SELECT program, pub_year,
+    SELECT program, pub_year, GROUPING(pub_year) = 1                AS all_years,
            count(*)                                               AS deposit_papers,
            count(*) FILTER (WHERE program_team)                   AS program_team_papers,
            count(DISTINCT last_author_key)                        AS last_authors,
@@ -602,28 +602,35 @@ base AS (
     FROM d GROUP BY GROUPING SETS ((program, pub_year), (program))
 ),
 ics AS (
-    SELECT program, pub_year, count(DISTINCT ic) AS funding_ics
+    SELECT program, pub_year, GROUPING(pub_year) = 1 AS all_years, count(DISTINCT ic) AS funding_ics
     FROM d, unnest(COALESCE(d.funding_ics, '{}')) ic
     GROUP BY GROUPING SETS ((program, pub_year), (program))
 ),
 datasets AS (
-    SELECT program, pub_year, count(DISTINCT i) AS datasets,
+    SELECT program, pub_year, GROUPING(pub_year) = 1 AS all_years, count(DISTINCT i) AS datasets,
            count(DISTINCT i) FILTER (WHERE i IN (SELECT identifier FROM c2m2))
                AS datasets_in_c2m2
     FROM d, unnest(COALESCE(d.identifiers, '{}')) i
     GROUP BY GROUPING SETS ((program, pub_year), (program))
 )
-SELECT b.program, b.pub_year, b.deposit_papers, b.program_team_papers, b.last_authors,
+SELECT b.program, b.pub_year, b.all_years, b.deposit_papers, b.program_team_papers, b.last_authors,
        b.institutions, b.countries, COALESCE(i.funding_ics, 0) AS funding_ics,
        b.no_nih_funding_papers, b.share_no_nih_funding,
        COALESCE(s.datasets, 0) AS datasets, COALESCE(s.datasets_in_c2m2, 0) AS datasets_in_c2m2
 FROM base b
-LEFT JOIN ics i ON i.program = b.program AND i.pub_year IS NOT DISTINCT FROM b.pub_year
-LEFT JOIN datasets s ON s.program = b.program AND s.pub_year IS NOT DISTINCT FROM b.pub_year;
+LEFT JOIN ics i ON i.program = b.program AND i.all_years = b.all_years
+                 AND i.pub_year IS NOT DISTINCT FROM b.pub_year
+LEFT JOIN datasets s ON s.program = b.program AND s.all_years = b.all_years
+                      AND s.pub_year IS NOT DISTINCT FROM b.pub_year;
 COMMENT ON VIEW analytics.program_deposits_rollup IS
-    'Deposits into Common Fund repositories per program and publication year (pub_year NULL = all '
-    'years): papers, distinct depositors (last authors), institutions, countries and funding '
-    'institutes, the share from groups with no NIH funding, and datasets (matched to C2M2).';
+    'Deposits into Common Fund repositories per program and publication year (all_years = one row '
+    'over every year): papers, distinct depositors (last authors), institutions, countries and '
+    'funding institutes, the share from groups with no NIH funding, and datasets (matched to '
+    'C2M2). Text deposits are 2023-2026 (the program queries); raw.dataset_mentions deposits '
+    'are any year.';
+COMMENT ON COLUMN analytics.program_deposits_rollup.all_years IS
+    'TRUE on the per-program total row; pub_year is then NULL. pub_year NULL with all_years FALSE '
+    'is papers of unknown year.';
 COMMENT ON COLUMN analytics.program_deposits_rollup.share_no_nih_funding IS
     'Fraction of deposit papers that acknowledge no NIH award (so no CFDE award either).';
 COMMENT ON COLUMN analytics.program_deposits_rollup.datasets_in_c2m2 IS

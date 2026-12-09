@@ -243,6 +243,27 @@ async def fy_projects(cores: list[str]) -> int:
     return written
 
 
+async def deposit_paper_grants(pmcids: set[str], known: set[str]) -> int:
+    """Parse the NIH grants of raw.dataset_mentions deposit papers the queries did not find,
+    so analytics.program_deposits can tell depositors with and without NIH funding apart.
+    Returns how many such papers there were."""
+    if not pmcids:
+        return 0
+    rows = await fetch_all(
+        "SELECT DISTINCT ON (pmcid) record FROM raw.epmc_papers WHERE pmcid = ANY(%(pmcids)s) "
+        "ORDER BY pmcid, source = 'MED' DESC",
+        {"pmcids": sorted(pmcids)},
+    )
+    records = {paper_id(r[0]): r[0] for r in rows}
+    records = {pid: r for pid, r in records.items() if pid not in known}
+    grant_rows = [row for pid, r in records.items() for row in epmc_grant_rows(pid, r)]
+    grant_rows += await reporter_links(
+        {str(r["pmid"]): pid for pid, r in records.items() if r.get("pmid")}
+    )
+    await upsert_paper_grants(grant_rows)
+    return len(records)
+
+
 async def run_program(
     program: Program,
     client: httpx.AsyncClient,
@@ -296,6 +317,10 @@ async def run_program(
             {"resource": program.resource},
         )
         deposit_pmcids = {r[0] for r in rows}
+        counts_deposit = await deposit_paper_grants(deposit_pmcids, set(records))
+        logger.info(
+            "%s: NIH grants of %d dataset-mention deposit papers", program.id, counts_deposit
+        )
 
     to_read, not_selected = fulltext_selection(program, records, nih_funded, cfde_papers)
     counts = dict.fromkeys(("fetched", "cached", "no_fulltext", "not_selected"), 0)
