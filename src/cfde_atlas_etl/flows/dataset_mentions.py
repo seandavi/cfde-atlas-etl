@@ -2,7 +2,7 @@
 
 1. For every pattern in mentions/registry.py, run its Europe PMC queries
    (resultType=core) and land the paper records + which query found them.
-2. For papers with a PMCID, fetch JATS full text (shared on-disk cache with the
+2. For open-access papers with a PMCID, fetch JATS full text (shared on-disk cache with the
    pubsearch evidence pass) and extract identifier mentions for the patterns
    whose queries found that paper.
 3. Upsert one row per (paper, identifier) into raw.dataset_mentions.
@@ -44,7 +44,7 @@ async def fetch_xml(
     pmcid: str, client: httpx.AsyncClient, sem: asyncio.Semaphore
 ) -> tuple[str | None, bool]:
     """(xml_or_None, from_cache). One try, no retries: Europe PMC answers 404/500 for
-    records it has no JATS for (most non-open-access ones), and retrying those is slow."""
+    records it has no JATS for, and retrying those is slow."""
     path = CACHE_DIR / f"{pmcid}.xml"
     if path.exists() and path.stat().st_size:
         return path.read_text(), True
@@ -77,7 +77,9 @@ async def dataset_mentions(
         by_pmcid: dict[str, tuple[str | None, set[str]]] = {}
         for pid, _q, source, epmc_id in hits:
             r = papers[(source, epmc_id)]
-            if r.get("pmcid"):
+            # Europe PMC serves JATS for the open-access subset only; a run that tried every
+            # PMCID (2026-12-08) got 2 of 764 non-OA records, after ~30 min of 500s.
+            if r.get("pmcid") and r.get("isOpenAccess") == "Y":
                 entry = by_pmcid.setdefault(r["pmcid"], (r.get("pmid"), set()))
                 entry[1].add(pid)
         pmcids = sorted(by_pmcid)[:limit]
