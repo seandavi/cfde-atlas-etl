@@ -51,6 +51,7 @@ To add a new FOA or core project, edit `config.yaml` and open a PR. The diff is 
 | `flows.dataset_mentions` | Europe PMC search (core records) for CFDE dataset identifiers (`mentions/registry.py`) + `fullTextXML` for open-access hits (cache `EPMC_FULLTEXT_CACHE`) | `raw.epmc_papers`, `raw.dataset_mention_hits`, `raw.dataset_mentions` → `analytics.dataset_mentions` (+ `analytics.c2m2_dataset_ids`) |
 | `flows.ror_match` | ROR v2 affiliation matcher for author affiliations and RePORTER orgs (incremental, `ROR_MATCH_LIMIT` per run) | `raw.ror_affiliation_match` |
 | `flows.refresh_graph` | Everything above | `graph.nodes` / `graph.edges` (property graph; see [`docs/graph.md`](docs/graph.md)) |
+| `cfde_atlas_etl.mcp_server` | Not a flow: read-only MCP server over `analytics`, `graph` and `c2m2` (see [`docs/mcp.md`](docs/mcp.md)) | `https://cfde-atlas-mcp.cancerdatasci.org/mcp` |
 | `flows.load_all` | Orchestrates everything above in dep order with safe per-flow isolation; runs the pubsearch flows for `PUBSEARCH_PROGRAMS` (opt-in) | — |
 
 ## Publication impact tiers (pubsearch)
