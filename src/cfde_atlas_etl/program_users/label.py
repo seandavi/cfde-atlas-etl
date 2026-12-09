@@ -8,7 +8,8 @@ with a cue:
 - ``deposit``: the paper put its own data there (deposited, submitted to, has been
   assigned a study ID, made available at, ...).
 - ``mixed``: both kinds of cue in one sentence.
-- ``cite``: a comparison or citation (consistent with, similar to, as described in, ...).
+- ``cite``: a comparison, citation or hypothetical (consistent with, similar to, as
+  described in, future work could, ...).
 - ``none``: no cue.
 
 `label_v1` turns those into one label per (paper, program), ``method = heuristic-v1``,
@@ -92,7 +93,9 @@ CITE = re.compile(
     r"(?:by|in|for)\b|\bconsistent with\b|\bin (?:line|agreement|accordance) with\b|"
     r"\bcomparable to\b|\bpreviously (?:reported|described|published|shown)\b|"
     r"\bmodel(?:l)?ed (?:after|on)\b|\binspired by\b|\b(?:a|the) (?:recent|previous|prior) "
-    r"(?:study|report|analysis) (?:by|from|of)\b",
+    r"(?:study|report|analysis) (?:by|from|of)\b|"
+    # hypothetical or forward-looking: "future work could integrate datasets such as SMaHT"
+    r"\bfuture\b|\b(?:could|would|might) (?:be|also|further|benefit|integrate|leverage)\b",
     re.I,
 )
 

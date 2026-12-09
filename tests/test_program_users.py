@@ -79,6 +79,7 @@ def test_sentence_cue() -> None:
     assert sentence_cue("We used HuBMAP data and deposited ours in HuBMAP.") == "mixed"
     assert sentence_cue("Our results are consistent with GTEx.") == "cite"
     assert sentence_cue("GTEx v8.") == "none"
+    assert sentence_cue("Future work could integrate SMaHT datasets.") == "cite"
 
 
 def test_find_mentions_skips_references_and_orders_sections() -> None:
