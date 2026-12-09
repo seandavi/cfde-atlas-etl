@@ -90,7 +90,7 @@ def fulltext_selection(
     cfde_papers: set[str],
     lake_pmcids: set[str] | None = None,
 ) -> tuple[set[str], set[str]]:
-    """(paper ids to read, paper ids left out by the program's policy).
+    """(paper ids to read, paper ids left out of a full-text sample).
 
     Readable: open-access records with a PMCID (Europe PMC serves their JATS), plus any
     record whose PMCID is in `lake_pmcids` (exported PMC passages). ``fulltext: nih_funded``
@@ -106,10 +106,10 @@ def fulltext_selection(
     chosen = readable
     if program.fulltext == "nih_funded" or program.fulltext_sample:
         chosen = readable & nih_funded
-    if program.fulltext_sample:
-        pool = sorted(chosen - cfde_papers, key=lambda pid: sample_rank(program.id, pid))
-        chosen = set(pool[: program.fulltext_sample])
-    return chosen, readable - chosen
+    if not program.fulltext_sample:
+        return chosen, set()
+    pool = sorted(chosen - cfde_papers, key=lambda pid: sample_rank(program.id, pid))
+    return set(pool[: program.fulltext_sample]), set(pool[program.fulltext_sample :])
 
 
 def team_grant_rows(
@@ -333,11 +333,11 @@ async def run_program(
             "%s: NIH grants of %d dataset-mention deposit papers", program.id, counts_deposit
         )
 
-    to_read, not_selected = fulltext_selection(
+    to_read, not_sampled = fulltext_selection(
         program, records, nih_funded, cfde_papers, set(passages)
     )
-    counts = dict.fromkeys(("lake", "fetched", "cached", "no_fulltext", "not_selected"), 0)
-    counts["not_selected"] = len(not_selected)
+    counts = dict.fromkeys(("lake", "fetched", "cached", "no_fulltext", "not_sampled"), 0)
+    counts["not_sampled"] = len(not_sampled)
     sem = asyncio.Semaphore(CONCURRENCY)
     user_rows: list[dict[str, object]] = []
 
@@ -345,7 +345,9 @@ async def run_program(
         r = records[pid]
         mentions = None
         source = None
-        missing = "not_sampled" if pid in not_selected else "no_fulltext"
+        # no_fulltext also covers papers a program's policy does not read (GTEx: not
+        # NIH-funded); not_sampled marks the NIH-funded papers left out of the sample.
+        missing = "not_sampled" if pid in not_sampled else "no_fulltext"
         if pid in to_read and r["pmcid"] in passages:
             counts["lake"] += 1
             mentions, source = mentions_in_sections(passages[r["pmcid"]], program), "pmc_lake"

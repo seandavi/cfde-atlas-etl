@@ -263,7 +263,7 @@ def test_fulltext_selection_sample_is_stable_and_excludes_cfde() -> None:
     cfde = {"pmid:0"}
     read, skipped = fulltext_selection(program, records, funded, cfde)
     assert len(read) == 5 and read <= funded - cfde
-    assert skipped == set(records) - read
+    assert skipped == funded - cfde - read
     assert fulltext_selection(program, records, funded, cfde)[0] == read
 
 
