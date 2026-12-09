@@ -35,6 +35,11 @@ labelled AS (
            END AS who
     FROM reuse r
 )
-PIVOT (SELECT resource, who, count(DISTINCT paper) AS papers FROM labelled GROUP BY ALL)
-ON who USING sum(papers)
-ORDER BY resource;
+SELECT resource,
+       count(DISTINCT paper)                                      AS reuse_papers,
+       count(DISTINCT paper) FILTER (WHERE who = 'outside')          AS outside,
+       count(DISTINCT paper) FILTER (WHERE who = 'self')             AS self,
+       count(DISTINCT paper) FILTER (WHERE who = 'no_deposit_paper') AS no_deposit_paper
+FROM labelled
+GROUP BY resource
+ORDER BY reuse_papers DESC;
