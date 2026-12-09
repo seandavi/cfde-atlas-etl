@@ -11,7 +11,7 @@ FROM GRAPH_TABLE (cfde
     MATCH (a:person)-[au:authored WHERE au.is_last]->(p:paper)
           -[m:mentions WHERE m.relation IN ('deposit', 'mixed')]->(d:dataset)
           -[h:hosted_by]->(r:resource),
-          (a)-[af:affiliated]->(o:org)
+          (a:person)-[af:affiliated]->(o:org)
     COLUMNS (r.label AS resource, p.node_id AS paper, a.node_id AS person,
              af.paper AS af_paper, o.node_id AS org, af.country AS country)
 )
