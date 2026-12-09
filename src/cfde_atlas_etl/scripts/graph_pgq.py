@@ -111,7 +111,10 @@ def run_queries(con: duckdb.DuckDBPyConnection, names: list[str] | None = None) 
         if names and path.stem not in names:
             continue
         print(f"\n== {path.stem}")
-        con.sql(strip_comments(path.read_text())).show(max_rows=25, max_width=200)
+        *setup, final = [q for q in strip_comments(path.read_text()).split(";") if q.strip()]
+        for stmt in setup:
+            con.execute(stmt)
+        con.sql(final).show(max_rows=25, max_width=200)
 
 
 def main() -> None:
