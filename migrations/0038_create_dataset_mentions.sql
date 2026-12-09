@@ -85,6 +85,10 @@ FROM (
     SELECT 'exrna:' || project_local_id, dcc_id, 'project', project_local_id, name
     FROM c2m2.project WHERE dcc_id = 'cfde_registry_dcc:exrna'
     UNION ALL
+    SELECT '4dn:' || substring(persistent_id FROM '4DN[A-Z]{2}[A-Z0-9]{7}'), dcc_id, 'file', local_id, filename
+    FROM c2m2.file
+    WHERE dcc_id = 'cfde_registry_dcc:4dn' AND persistent_id ~ '4DN[A-Z]{2}[A-Z0-9]{7}'
+    UNION ALL
     SELECT DISTINCT 'mw:' || substring(local_id FROM 'ST\d{6}'), dcc_id, 'study',
            substring(local_id FROM 'ST\d{6}'), NULL
     FROM c2m2.file
@@ -92,7 +96,7 @@ FROM (
 ) ids
 ORDER BY identifier, kind;
 COMMENT ON VIEW analytics.c2m2_dataset_ids IS
-    'C2M2 collections, projects and Metabolomics Workbench studies keyed by the canonical '
+    'C2M2 collections, projects, 4DN files and Metabolomics Workbench studies keyed by the canonical '
     'identifier form used in raw.dataset_mentions (doi:..., lincs:..., exrna:..., mw:...).';
 
 

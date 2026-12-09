@@ -48,6 +48,8 @@ To add a new FOA or core project, edit `config.yaml` and open a PR. The diff is 
 | `flows.ga` | GA4 Data API runReport per curated property (needs `GOOGLE_APPLICATION_CREDENTIALS`) | `raw.ga_properties` + `raw.ga_reports` → `analytics.ga_pageviews` + `analytics.ga_top_pages` + `analytics.ga_geo` + `analytics.ga_traffic_sources` + `analytics.ga_property_coverage` |
 | `flows.pubsearch_run` | Program seed table (RePORTER cores, `analytics.publications`, C2M2, DRC registry, award titles, `pubsearch/programs/<program>.yaml`) → Europe PMC REST | `raw.epmc_runs` + `raw.epmc_queries` + `raw.epmc_hits` → `analytics.pubsearch_runs` / `pubsearch_matrix` / `pubsearch_summary` (+ `pubsearch_current*` latest-run views) |
 | `flows.pubsearch_evidence` | Europe PMC `fullTextXML` for each non-Cites hit with a PMCID (disk cache `EPMC_FULLTEXT_CACHE`) | `raw.epmc_evidence` (exact-match sentence per hit; NULL = API hit not confirmed in text) |
+| `flows.dataset_mentions` | Europe PMC search (core records) for CFDE dataset identifiers (`mentions/registry.py`) + `fullTextXML` for open-access hits (cache `EPMC_FULLTEXT_CACHE`) | `raw.epmc_papers`, `raw.dataset_mention_hits`, `raw.dataset_mentions` → `analytics.dataset_mentions` (+ `analytics.c2m2_dataset_ids`) |
+| `flows.refresh_graph` | Everything above | `graph.nodes` / `graph.edges` (property graph; see [`docs/graph.md`](docs/graph.md)) |
 | `flows.load_all` | Orchestrates everything above in dep order with safe per-flow isolation; runs the pubsearch flows for `PUBSEARCH_PROGRAMS` (opt-in) | — |
 
 ## Publication impact tiers (pubsearch)

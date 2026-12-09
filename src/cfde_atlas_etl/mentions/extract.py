@@ -39,6 +39,8 @@ _SECTION_ORDER = (
     "Supplemental",
     "References",
 )
+# Text outside the sections above (e.g. <notes> data-availability statements in <back>).
+_BACK_MATTER = "Back matter"
 _SENTENCE_SPLIT = re.compile(r"\n+|(?<=[.?!])\s+(?=[A-Z0-9])")
 
 DEPOSIT = re.compile(
@@ -101,11 +103,30 @@ def extract(xml: str, patterns: list[IdPattern]) -> list[Mention]:
                         men.sections.append(name)
                     prev = sents[i - 1] if i else ""
                     contexts.setdefault(ident, []).append((rank, sent, f"{prev} {sent}".strip()))
+    # Whole-document pass for identifiers the section split missed (JATS <notes>, <fn-group>, ...).
+    rank = len(_SECTION_ORDER)
+    sents = _sentences(secs.get("", ""))
+    for i, sent in enumerate(sents):
+        for p in patterns:
+            for m in p.regex.finditer(sent):
+                ident = p.normalize(m.group(0))
+                if ident in found and _BACK_MATTER not in found[ident].sections:
+                    continue
+                men = found.setdefault(ident, Mention(ident, p.pattern_id, p.resource, m.group(0)))
+                men.n_occurrences += 1
+                if _BACK_MATTER not in men.sections:
+                    men.sections.append(_BACK_MATTER)
+                prev = sents[i - 1] if i else ""
+                contexts.setdefault(ident, []).append((rank, sent, f"{prev} {sent}".strip()))
     for ident, men in found.items():
         _, sent, _ = min(contexts[ident], key=lambda c: c[0])
         men.sentence = sent[:MAX_SENTENCE]
         # Label from every non-reference context, so "deposited … and downloaded …" reads as mixed.
-        body = [c for r, _, c in contexts[ident] if _SECTION_ORDER[r] != "References"]
+        body = [
+            c
+            for r, _, c in contexts[ident]
+            if r >= len(_SECTION_ORDER) or _SECTION_ORDER[r] != "References"
+        ]
         men.context = " || ".join(body)[: 3 * MAX_SENTENCE] or None
         men.relation = label(" ".join(body), only_references=not body)
     return list(found.values())
