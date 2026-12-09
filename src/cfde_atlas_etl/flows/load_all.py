@@ -45,6 +45,7 @@ from cfde_atlas_etl.flows.pubsearch_evidence import pubsearch_evidence
 from cfde_atlas_etl.flows.pubsearch_run import pubsearch_run
 from cfde_atlas_etl.flows.refresh_graph import refresh_graph
 from cfde_atlas_etl.flows.refresh_inventory import refresh_inventory
+from cfde_atlas_etl.flows.ror_match import ror_match
 
 
 async def _safe(name: str, awaitable: Callable[[], Awaitable[Any]]) -> tuple[str, Any | Exception]:
@@ -140,6 +141,9 @@ async def load_all() -> dict[str, Any]:
     # which reads everything above.
     name, dm = await _safe("dataset_mentions", dataset_mentions)
     results[name] = dm
+    # ROR matching reads graph.v_* (live views), so it can run before the rebuild (#89).
+    name, ror = await _safe("ror_match", ror_match)
+    results[name] = ror
     name, gr = await _safe("graph", refresh_graph)
     results[name] = gr
 
