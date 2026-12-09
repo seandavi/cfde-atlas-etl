@@ -53,3 +53,17 @@ def test_extract_labels_and_sections() -> None:
 def test_label() -> None:
     assert label("Data were deposited and downloaded", only_references=False) == "mixed"
     assert label("We thank them", only_references=False) == "unclear"
+
+
+BACK_NOTES = """<?xml version="1.0"?>
+<article><front><article-meta><title-group><article-title>T</article-title></title-group>
+</article-meta></front><body><sec><title>Methods</title><p>We did things.</p></sec></body>
+<back><notes><title>Data availability</title><p>Data are deposited at the Metabolomics
+Workbench (doi:10.21228/M8VD96).</p></notes></back></article>"""
+
+
+def test_back_matter_notes_are_scanned() -> None:
+    got = extract(BACK_NOTES, [BY_ID["mw_doi"]])
+    assert [m.identifier for m in got] == ["doi:10.21228/m8vd96"]
+    assert got[0].sections == ["Back matter"]
+    assert got[0].relation == "deposit"
