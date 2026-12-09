@@ -135,6 +135,9 @@ def test_mechanism_class() -> None:
     ] * 6
     assert [mechanism_class(c) for c in ("T32", "F31", "K99", "R25")] == ["training"] * 4
     assert [mechanism_class(c) for c in ("OT2", "R13", "X01", None)] == ["other"] * 4
+    # CTSA hubs moved from UL1 to UM1 (NCATS) in 2023.
+    assert mechanism_class("UM1", "TR") == "center"
+    assert mechanism_class("UM1", "AI") == "research"
 
 
 def test_core_project_matches_graph_core_project() -> None:

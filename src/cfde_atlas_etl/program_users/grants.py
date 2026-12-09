@@ -82,9 +82,14 @@ class NihGrant:
     mechanism_class: str
 
 
-def mechanism_class(activity_code: str | None) -> str:
-    """research | center | training | other, from an NIH activity code."""
+def mechanism_class(activity_code: str | None, ic_code: str | None = None) -> str:
+    """research | center | training | other, from an NIH activity code.
+
+    NCATS UM1s are CTSA hub awards (UL1 until 2023), so they class as centers.
+    """
     code = (activity_code or "").upper()
+    if code == "UM1" and ic_code == "TR":
+        return "center"
     if code in RESEARCH_CODES:
         return "research"
     if code in CENTER_CODES or (code.startswith("P") and code not in {"P01", "PN1"}):
@@ -133,7 +138,7 @@ def parse_nih_grant(grant_id: str | None, agency: str | None = None) -> NihGrant
     if parsed and parsed[2] in IC_CODES and not other_hhs:
         core, activity, ic_code = parsed
         ic = INTRAMURAL if activity.startswith("Z") else IC_CODES[ic_code]
-        return NihGrant(core, core, activity, ic_code, ic, mechanism_class(activity))
+        return NihGrant(core, core, activity, ic_code, ic, mechanism_class(activity, ic_code))
     ic = _agency_ic(agency)
     if ic is None:
         return None

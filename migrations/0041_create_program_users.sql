@@ -90,7 +90,7 @@ COMMENT ON COLUMN raw.paper_nih_grants.ic IS
     'NIH (unspecified).';
 COMMENT ON COLUMN raw.paper_nih_grants.mechanism_class IS
     'research (R01, R21, R35, U01, U19, P01, DP*, R00, ...) | center (P30, P50, U54, U24, U2C, '
-    'UL1, S10, R24, ...) | training (T*, F*, K*, R25, D43, ...) | other (OT2, R13, X01, '
+    'UL1, NCATS UM1 CTSA hubs, S10, R24, ...) | training (T*, F*, K*, R25, D43, ...) | other (OT2, R13, X01, '
     'contracts, intramural, unparsed).';
 
 CREATE TABLE IF NOT EXISTS raw.reporter_grant_fy_projects (

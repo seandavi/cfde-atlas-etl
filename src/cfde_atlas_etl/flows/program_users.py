@@ -152,7 +152,7 @@ def reporter_link_row(pid: str, pmid: str, core: str) -> dict[str, object] | Non
         "activity_code": activity,
         "ic_code": ic_code,
         "ic": "Intramural" if activity.startswith("Z") else IC_CODES[ic_code],
-        "mechanism_class": mechanism_class(activity),
+        "mechanism_class": mechanism_class(activity, ic_code),
         "grant_id": core,
         "agency": None,
     }
