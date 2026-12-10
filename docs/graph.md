@@ -24,8 +24,68 @@ in `flows.load_all`). DuckDB reads `raw.*` / `analytics.*` from Postgres (read-o
 and runs `sql/graph_build/`: `_macros.sql` (DuckDB ports of `graph.person_key()`,
 `org_name()`, `org_country()`, `core_project()`), `shared/*.sql` (ports of
 `graph.v_grant_details`, `v_funded_by`, `v_authorship`, `v_affiliation_org`), then
-`nodes/<kind>.sql` and `edges/<kind>.sql` in `spec.yaml` order. `spec.yaml` declares
-each kind's columns (typed, with descriptions), id scheme, edge endpoints and key.
+`nodes/<kind>.sql` and `edges/<kind>.sql` in schema order.
+
+### Schema (LinkML)
+
+[`sql/graph_build/cfde_graph.linkml.yaml`](../sql/graph_build/cfde_graph.linkml.yaml) is
+the graph's [LinkML](https://linkml.io) schema. Node kinds are classes with
+`is_a: Node` (identifier slot `node_id`, `id_prefixes`, an `id_scheme` annotation); edge
+kinds are classes with `is_a: Edge` whose `src`/`dst` slots (`biolink:subject` /
+`biolink:object`) are ranged on node classes in `slot_usage`, plus the
+`EdgeProvenance` mixin. The kind is the class name in snake_case (`PiOf` -> `pi_of`),
+columns are the base class's slots, the class's own, then the mixin's, and each slot's
+range gives its DuckDB type (`graph_build.TYPES`; enums and node classes are VARCHAR).
+Descriptions (a class's `slot_usage` wins over the slot's) become the output README and
+the Postgres column comments. An edge kind's key is `unique_keys.edge_key`, default
+(src, dst, primary_knowledge_source, method). Biolink mappings: paper ≡
+`biolink:Publication`, dataset ≡ `biolink:Dataset`, authored ≡ `biolink:author`,
+mentions ≡ `biolink:mentions`; person and org ~ `biolink:Agent` (Biolink has no person
+or organization class), grant ~ `schema:Grant` (none in Biolink), and the other
+predicates as `related_mappings`.
+
+The build reads the schema as plain YAML and never imports linkml (about 90
+dependencies). LinkML tooling lives in the `schema` extra; CI lints the schema:
+
+```bash
+uv run --extra schema linkml-lint -c sql/graph_build/linkml-lint.yaml sql/graph_build/cfde_graph.linkml.yaml
+uv run --extra schema gen-json-schema sql/graph_build/cfde_graph.linkml.yaml   # or any other generator
+```
+
+### Edge provenance
+
+Two routes to the same link (dataset -> grant from C2M2, from a DCC API, or inferred
+from the deposit paper's grants) stay separate rows with the same edge kind, so they can
+be compared: agreement, coverage, which route finds what. Every edge carries the
+Biolink-style `EdgeProvenance` slots:
+
+| slot | values |
+|---|---|
+| `primary_knowledge_source` | who asserts it: `nih:reporter`, `nih:icite`, `epmc`, `cfde-atlas:dataset_mentions`, `cfde-atlas:inferred` (later `cfde:c2m2:<dcc>`, `dcc_api:<program>`, `datacite`, ...) |
+| `knowledge_level` | Biolink enum: `knowledge_assertion` (the source states it), `prediction` (matcher/heuristic), `logical_entailment` (derived), `observation`, `not_provided` |
+| `agent_type` | Biolink enum: `automated_agent`, `text_mining_agent`, `manual_agent`, `data_analysis_pipeline`, `computational_model`, `not_provided` |
+| `method` | how a match, label or derivation was made (`ror` \| `heuristic`, `heuristic-v1`, `deposit_paper-v1`); null when the source states the edge directly |
+| `as_of` | latest `fetched_at` behind the row |
+| `evidence` | JSON, when available: mention sentence/raw match, Europe PMC raw grant ids, the derivation path and papers |
+| `edge_id` | md5 of the kind and the edge key (src, dst, kind-specific key columns, `primary_knowledge_source`, `method`) |
+| `derived_from` | derived edges only: the `edge_id`s they rest on |
+
+Today's edges: RePORTER and iCite links, Europe PMC grant and author lists are
+`knowledge_assertion` / `automated_agent`; `affiliated` and `held_by` are `prediction`
+(the org is a ROR or heuristic match); `mentions` is `prediction` / `text_mining_agent`
+with the label method (`heuristic-v1`). RePORTER's CFDE and citing publication links are
+one source (`nih:reporter`), so `funded_by` has one RePORTER row per link.
+
+Derived edges are materialized as rows of their own, never merged into asserted ones.
+The one derived kind so far is **`dataset_funded_by`** (dataset -> grant,
+`cfde-atlas:inferred`, `logical_entailment`, method `deposit_paper-v1`): a paper that
+deposits the dataset (`mentions`, relation `deposit`) acknowledges the grant
+(`funded_by`, any source). One row per (dataset, grant); `derived_from` lists every
+supporting `mentions` and `funded_by` edge id, `evidence` the path and papers. Asserted
+dataset -> grant routes (C2M2, DCC APIs, DataCite fundingReferences) land in the same
+kind with their own `primary_knowledge_source`. `sql/graph/04_route_comparison.sql`
+cross-tabulates a kind's links as asserted-only / inferred-only / both, and per route;
+until an asserted route lands, all 5,599 `dataset_funded_by` links are inferred-only.
 
 ```
 $GRAPH_OUT_DIR/<YYYY-MM-DD>/{nodes,edges}/<kind>.parquet + manifest.json
@@ -34,22 +94,22 @@ $GRAPH_OUT_DIR/README.md                  layout, kinds, columns, ids, provenanc
 ```
 
 `GRAPH_OUT_DIR` defaults to `/data/davsean/data/cfde-graph`. Checks: columns and types
-match the spec, node ids unique (within and across kinds), edge keys unique, every edge
-endpoint is a node of the declared kind. Differences from `graph.nodes`/`graph.edges`:
+match the schema, node ids unique (within and across kinds), edge keys unique,
+`knowledge_level` / `agent_type` hold enum values, every edge endpoint is a node of the
+declared kind. Differences from `graph.nodes`/`graph.edges`:
 
-- Props are typed columns (no `props` JSON); every row has `source` and `as_of` (latest
-  `fetched_at` behind it), some edges `method` (ror | heuristic, or the mention label
-  method).
-- Edge files keep one row per source (`funded_by` from reporter, reporter_citing and
-  epmc separately), so dedupe on the edge key minus `source` for one row per link.
-- When several RePORTER records of a grant share its latest fiscal year, the build takes
-  the lowest `project_num`; `graph.v_grant_details` picks one arbitrarily, so PIs and
-  awardee orgs of those ~40 grants can differ from `graph.*`.
+- Props are typed columns (no `props` JSON); every node has `source` and `as_of`, every
+  edge the provenance slots above.
+- Edge files keep one row per source and method (`funded_by` from `nih:reporter` and
+  `epmc` separately), so dedupe on the edge key minus `primary_knowledge_source` and
+  `method` for one row per link. `dataset_funded_by` has no `graph.edges` counterpart.
+- When several RePORTER records of a grant share its latest fiscal year, both the build
+  and `graph.v_grant_details` (migration 0043) take the lowest `project_num`.
 
 ```bash
 uv run python -m cfde_atlas_etl.graph_build build     # build + check + move latest
 uv run python -m cfde_atlas_etl.graph_build load-pg   # latest -> graph.n_<kind>, graph.e_<kind>
-uv run python -m cfde_atlas_etl.graph_build parity    # per-kind counts vs graph.nodes/edges
+uv run python -m cfde_atlas_etl.graph_build parity    # per-kind counts vs graph.nodes/edges (derived edges excluded)
 uv run python -m cfde_atlas_etl.graph_build check DIR
 ```
 
@@ -80,6 +140,7 @@ transaction (spec descriptions become column comments). `graph.nodes`/`graph.edg
 | held_by | grant → org | `country` |
 | mentions | paper → dataset | `relation` (deposit \| reuse \| mixed \| reference \| unclear), `method`, `sections` |
 | hosted_by | dataset → resource | — |
+| dataset_funded_by | dataset → grant | graph files only: derived from deposit papers (see [Edge provenance](#edge-provenance)) |
 
 ## Size (2026-12-08)
 

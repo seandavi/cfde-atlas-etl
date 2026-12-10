@@ -33,3 +33,6 @@ jobs:
 
       - name: Pytest
         run: uv run pytest -v
+
+      - name: LinkML lint (graph schema)
+        run: uv run --extra schema linkml-lint -c sql/graph_build/linkml-lint.yaml sql/graph_build/cfde_graph.linkml.yaml
