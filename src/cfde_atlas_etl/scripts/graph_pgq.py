@@ -54,6 +54,10 @@ CREATE OR REPLACE TABLE dataset_funded_by AS
 -- name-keyed person -> ORCID-keyed person, one row per method (docs/graph.md "People").
 CREATE OR REPLACE TABLE same_as AS
     SELECT DISTINCT src, dst, method, n_orcids FROM '{d}/edges/same_as.parquet';
+-- person -> dbGaP study, one row per published request (#115).
+CREATE OR REPLACE TABLE requested_access AS
+    SELECT edge_id, src, dst, approval_date, request_status, organization
+    FROM '{d}/edges/requested_access.parquet';
 -- Every edge row with its provenance (not deduped), for route comparisons.
 CREATE OR REPLACE TABLE edge_routes AS
     SELECT regexp_extract(filename, '([^/]+)\.parquet$', 1) AS kind, edge_id, src, dst,

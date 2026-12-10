@@ -118,7 +118,7 @@ slots:
       Who asserts the edge: nih:reporter, nih:icite, epmc,
       cfde-atlas:dataset_mentions, cfde-atlas:inferred, cfde:c2m2:<dcc> (a DCC's C2M2
       submission), dcc_api:<program> (a program's portal API), ncbi:geo | ncbi:bioproject |
-      ncbi:sra (repository records), datacite:mdc (Data Citation Corpus),
+      ncbi:sra (repository records), ncbi:dbgap (approved requesters, #115), datacite:mdc (Data Citation Corpus),
       cfde-atlas:repo_datasets (seed routes, #114), datacite (DOI metadata of a DCC's
       DataCite client, #118). Files keep one row per source
       (and method); dedupe across sources when querying.
@@ -214,6 +214,16 @@ slots:
       True when a producer names the grant behind a CFDE dataset (an asserted
       dataset_funded_by edge: C2M2 project, 4DN API), so reuse rules can use the
       dataset's own grant. False for grants seen only through papers.
+  # --- #115: dbGaP approved requesters
+  project_title:
+    description: Title of the research project in the data access request, as dbGaP publishes it.
+  approval_date:
+    range: date
+    description: Date dbGaP approved the data access request.
+  request_status:
+    description: "Status of the request in dbGaP's list: approved (active) | closed | expired | rejected."
+  dbgap_version:
+    description: Study version whose approved-requesters list holds the request (e.g. phs000424.v11.p2).
 
 classes:
   Node:
@@ -284,7 +294,7 @@ classes:
   Person:
     is_a: Node
     description: >-
-      An author or principal investigator: keyed by ORCID when the author record has one,
+      An author, principal investigator or dbGaP requester: keyed by ORCID when the author record has one,
       else by name (common names collide, name variants split). same_as edges link name
       keys to ORCID keys.
     related_mappings: [biolink:Agent, schema:Person]
@@ -336,7 +346,10 @@ classes:
       dst: {range: Paper}
   Affiliated:
     is_a: Edge
-    description: A person is affiliated with an org on a given paper (one row per paper and country).
+    description: >-
+      A person is affiliated with an org on a given paper (one row per paper and country),
+      or, from dbGaP data access requests (ncbi:dbgap, #115), per the requester's
+      institution (paper null; evidence counts the requests).
     related_mappings: [biolink:affiliation]
     slots: [paper, country]
     unique_keys:
@@ -345,6 +358,8 @@ classes:
     slot_usage:
       src: {range: Person}
       dst: {range: Org}
+      paper:
+        description: node_id of the paper whose author record gives the affiliation; null for dbGaP requests.
       method:
         description: "How the org was matched: ror | heuristic."
   PiOf:
@@ -484,3 +499,22 @@ classes:
       dst: {range: Dataset}
       evidence:
         description: "The portal's creation_action for the derived dataset."
+  # --- #115: dbGaP approved requesters
+  RequestedAccess:
+    is_a: Edge
+    description: >-
+      A person requested access to a controlled-access dataset: dbGaP's public list of
+      approved requesters for a CFDE program's dbGaP study (ncbi:dbgap), one row per
+      published request, whatever its status. The requester is name-keyed (dbGaP gives
+      "Last, First" and an institution); same_as links name keys to ORCID people.
+      evidence holds the requester as published and the public and technical research
+      use statements.
+    slots: [project_title, approval_date, request_status, organization, dbgap_version]
+    unique_keys:
+      edge_key:
+        unique_key_slots: [src, dst, project_title, approval_date, primary_knowledge_source, method]
+    slot_usage:
+      src: {range: Person}
+      dst: {range: Dataset}
+      organization:
+        description: Requester's institution as dbGaP publishes it (also an affiliated edge, via ROR or the heuristic).

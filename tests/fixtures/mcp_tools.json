@@ -166,7 +166,8 @@
                   "part_of",
                   "attributed_to",
                   "created",
-                  "derived_from"
+                  "derived_from",
+                  "requested_access"
                 ],
                 "type": "string"
               },
@@ -228,7 +229,8 @@
                   "part_of",
                   "attributed_to",
                   "created",
-                  "derived_from"
+                  "derived_from",
+                  "requested_access"
                 ],
                 "type": "string"
               },

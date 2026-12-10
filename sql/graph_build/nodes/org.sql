@@ -5,6 +5,9 @@ WITH seen AS (
     SELECT ao.org_node, d.source, d.fetched_at
     FROM grant_details d
     JOIN affiliation_org ao ON ao.affiliation = reporter_org_affiliation(d.rec -> 'organization')
+    UNION ALL
+    SELECT ao.org_node, 'dbgap_requesters', r.as_of
+    FROM dbgap_requests r JOIN affiliation_org ao USING (affiliation)
 ),
 prov AS (
     SELECT org_node, list_sort(list_distinct(list(source))) AS source, max(fetched_at) AS as_of

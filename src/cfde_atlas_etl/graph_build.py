@@ -51,6 +51,7 @@ TYPES: dict[str, str] = {
     "string": "VARCHAR",
     "integer": "INTEGER",
     "boolean": "BOOLEAN",
+    "date": "DATE",
     "datetime": "TIMESTAMP WITH TIME ZONE",
     "json": "JSON",
 }
@@ -325,7 +326,8 @@ Node sources: `reporter` (RePORTER CFDE projects and their publications,
 analytics.publications), `reporter_citing` (RePORTER projects/publications behind
 citing papers), `icite` / `icite_citing` (iCite records and citations), `epmc` (Europe
 PMC records), `pubsearch` (Europe PMC search hits), `dataset_mentions` (dataset ids in
-Europe PMC full text), `c2m2` (DCC C2M2 submissions), `4dn` (4DN portal API). Postgres tables
+Europe PMC full text), `c2m2` (DCC C2M2 submissions), `4dn` (4DN portal API), `dbgap_requesters` (dbGaP
+approved requesters). Postgres tables
 read: {", ".join(f"`{t}`" for t in m["source_tables"])}. Staged files read (latest run of
 each source, #106): {", ".join(f"`{k}` ({v})" for k, v in m.get("staged_runs", {}).items()) or "none"}.
 

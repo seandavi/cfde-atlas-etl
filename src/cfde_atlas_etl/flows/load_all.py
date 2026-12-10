@@ -34,6 +34,7 @@ from cfde_atlas_etl.flows.citing_grants import load_citing_grants
 from cfde_atlas_etl.flows.citing_publications import load_citing_publications
 from cfde_atlas_etl.flows.dataset_mentions import dataset_mentions
 from cfde_atlas_etl.flows.dcc_deposits import dcc_deposits
+from cfde_atlas_etl.flows.dbgap_requesters import dbgap_requesters
 from cfde_atlas_etl.flows.drc import load_drc
 from cfde_atlas_etl.flows.fourdn import fourdn
 from cfde_atlas_etl.flows.ga import load_ga
@@ -149,6 +150,9 @@ async def load_all() -> dict[str, Any]:
     # HuBMAP / SenNet entities, DCC DataCite DOIs, exRNA analyses -> staged files (#118).
     name, dcc = await _safe("dcc_deposits", dcc_deposits)
     results[name] = dcc
+    # dbGaP approved requesters of the repository datasets' dbGaP studies -> staged (#115).
+    name, dbg = await _safe("dbgap_requesters", dbgap_requesters)
+    results[name] = dbg
     # ROR matching reads graph.v_* (live views), so it can run before the rebuild (#89).
     name, ror = await _safe("ror_match", ror_match)
     results[name] = ror
