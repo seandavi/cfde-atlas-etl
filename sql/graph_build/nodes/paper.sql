@@ -12,6 +12,9 @@ WITH src AS (
     UNION ALL
     SELECT 'pmid:' || pmid, title, pub_year, FALSE, 'pubsearch', NULL
     FROM pg.analytics.pubsearch_current WHERE pmid IS NOT NULL
+    UNION ALL
+    -- 4DN experiment-set publications (#117); DOI-only ones are already epmc papers or dropped
+    SELECT paper, NULL, NULL, FALSE, '4dn', fetched_at FROM fourdn_paper WHERE paper IS NOT NULL
 )
 SELECT node_id,
        first(title ORDER BY title IS NULL, title) AS label,

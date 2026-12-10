@@ -33,6 +33,8 @@ from urllib.parse import urlsplit
 import duckdb
 import yaml
 
+from cfde_atlas_etl import staging
+
 ROOT = Path(__file__).resolve().parents[2]
 SQL_DIR = ROOT / "sql" / "graph_build"
 DEFAULT_OUT_DIR = "/data/davsean/data/cfde-graph"
@@ -110,17 +112,31 @@ def edge_id_sql(kind: str, key: list[str]) -> str:
     return f"md5(concat_ws('|', '{kind}', {parts}))"
 
 
+# {{staged:<source>}} in build SQL -> the folder of the source's latest staging run (#106).
+STAGED = re.compile(r"\{\{staged:([\w-]+)\}\}")
+
+
+def staged_runs(sql_dir: Path = SQL_DIR) -> dict[str, str]:
+    """Staging sources the build SQL reads, each with the folder of its latest run."""
+    sql = " ".join(p.read_text() for p in sorted(sql_dir.rglob("*.sql")))
+    return {s: str(staging.latest(s)) for s in sorted(set(STAGED.findall(sql)))}
+
+
+def _sql(path: Path) -> str:
+    return STAGED.sub(lambda m: str(staging.latest(m[1])), path.read_text())
+
+
 def run_sql(
     con: duckdb.DuckDBPyConnection, spec: dict[str, Any], sql_dir: Path = SQL_DIR
 ) -> list[str]:
     """Run the build SQL in order into tables n_<kind> / e_<kind>; return the files run."""
     files = [sql_dir / "_macros.sql", *sorted((sql_dir / "shared").glob("*.sql"))]
     for path in files:
-        con.execute(path.read_text())
+        con.execute(_sql(path))
     for group, prefix in GROUPS.items():
         for kind, k in spec[group].items():
             path = sql_dir / group / f"{kind}.sql"
-            sql = path.read_text()
+            sql = _sql(path)
             if group == "edges":  # edge_id comes from the key, so derived edges can cite it
                 sql = f"SELECT {edge_id_sql(kind, k['key'])} AS edge_id, * FROM ({sql})"
             con.execute(f"CREATE OR REPLACE TABLE {prefix}_{kind} AS {sql}")
@@ -245,6 +261,7 @@ def manifest(
         "duckdb_version": duckdb.__version__,
         "postgres": _redact(database_url),
         "source_tables": sorted(set(re.findall(r"\bpg\.(\w+\.\w+)", sql))),
+        "staged_runs": staged_runs(sql_dir),
         "counts": counts(build, spec),
     }
 
@@ -286,7 +303,8 @@ Edges carry Biolink-style provenance, so two routes to the same link stay separa
 rows that can be compared (which route finds what, where they agree):
 
 - `primary_knowledge_source`: who asserts the edge (`nih:reporter`, `nih:icite`,
-  `epmc`, `cfde-atlas:dataset_mentions`, or `cfde-atlas:inferred` for derived edges).
+  `epmc`, `cfde-atlas:dataset_mentions`, `cfde:c2m2:<dcc>`, `dcc_api:<program>`, or
+  `cfde-atlas:inferred` for derived edges).
 - `knowledge_level`: `knowledge_assertion` (the source states it), `prediction` (a
   matcher or heuristic made it: ROR/heuristic org matches, dataset mention labels), or
   `logical_entailment` (the build derived it from other edges).
@@ -307,8 +325,9 @@ Node sources: `reporter` (RePORTER CFDE projects and their publications,
 analytics.publications), `reporter_citing` (RePORTER projects/publications behind
 citing papers), `icite` / `icite_citing` (iCite records and citations), `epmc` (Europe
 PMC records), `pubsearch` (Europe PMC search hits), `dataset_mentions` (dataset ids in
-Europe PMC full text), `c2m2` (DCC C2M2 submissions). Postgres tables read:
-{", ".join(f"`{t}`" for t in m["source_tables"])}.
+Europe PMC full text), `c2m2` (DCC C2M2 submissions), `4dn` (4DN portal API). Postgres tables
+read: {", ".join(f"`{t}`" for t in m["source_tables"])}. Staged files read (latest run of
+each source, #106): {", ".join(f"`{k}` ({v})" for k, v in m.get("staged_runs", {}).items()) or "none"}.
 
 ## Loading
 

@@ -34,6 +34,7 @@ from cfde_atlas_etl.flows.citing_grants import load_citing_grants
 from cfde_atlas_etl.flows.citing_publications import load_citing_publications
 from cfde_atlas_etl.flows.dataset_mentions import dataset_mentions
 from cfde_atlas_etl.flows.drc import load_drc
+from cfde_atlas_etl.flows.fourdn import fourdn
 from cfde_atlas_etl.flows.ga import load_ga
 from cfde_atlas_etl.flows.github import load_github
 from cfde_atlas_etl.flows.graph_files import graph_files
@@ -142,6 +143,9 @@ async def load_all() -> dict[str, Any]:
     # which reads everything above.
     name, dm = await _safe("dataset_mentions", dataset_mentions)
     results[name] = dm
+    # 4DN experiment sets -> staged files the graph build reads (#117).
+    name, fdn = await _safe("fourdn", fourdn)
+    results[name] = fdn
     # ROR matching reads graph.v_* (live views), so it can run before the rebuild (#89).
     name, ror = await _safe("ror_match", ror_match)
     results[name] = ror

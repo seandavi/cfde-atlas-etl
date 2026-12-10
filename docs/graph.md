@@ -61,7 +61,7 @@ Biolink-style `EdgeProvenance` slots:
 
 | slot | values |
 |---|---|
-| `primary_knowledge_source` | who asserts it: `nih:reporter`, `nih:icite`, `epmc`, `cfde-atlas:dataset_mentions`, `cfde-atlas:inferred` (later `cfde:c2m2:<dcc>`, `dcc_api:<program>`, `datacite`, ...) |
+| `primary_knowledge_source` | who asserts it: `nih:reporter`, `nih:icite`, `epmc`, `cfde-atlas:dataset_mentions`, `cfde-atlas:inferred`, `cfde:c2m2:<dcc>`, `dcc_api:<program>` (later `datacite`, ...) |
 | `knowledge_level` | Biolink enum: `knowledge_assertion` (the source states it), `prediction` (matcher/heuristic), `logical_entailment` (derived), `observation`, `not_provided` |
 | `agent_type` | Biolink enum: `automated_agent`, `text_mining_agent`, `manual_agent`, `data_analysis_pipeline`, `computational_model`, `not_provided` |
 | `method` | how a match, label or derivation was made (`ror` \| `heuristic`, `heuristic-v1`, `deposit_paper-v1`); null when the source states the edge directly |
@@ -82,10 +82,17 @@ The one derived kind so far is **`dataset_funded_by`** (dataset -> grant,
 deposits the dataset (`mentions`, relation `deposit`) acknowledges the grant
 (`funded_by`, any source). One row per (dataset, grant); `derived_from` lists every
 supporting `mentions` and `funded_by` edge id, `evidence` the path and papers. Asserted
-dataset -> grant routes (C2M2, DCC APIs, DataCite fundingReferences) land in the same
-kind with their own `primary_knowledge_source`. `sql/graph/04_route_comparison.sql`
-cross-tabulates a kind's links as asserted-only / inferred-only / both, and per route;
-until an asserted route lands, all 5,599 `dataset_funded_by` links are inferred-only.
+dataset -> grant routes land in the same kind with their own `primary_knowledge_source`
+(#117): `cfde:c2m2:<dcc>` (collection -> `collection_defined_by_project` -> the project's
+award; 4DN names it in the project name, SPARC in the project id) and `dcc_api:4dn` (the
+experiment set's award). A grant with an asserted route has `cfde_data_producer = true`.
+`sql/graph/04_route_comparison.sql` cross-tabulates a kind's links as asserted-only /
+inferred-only / both, and per route.
+
+Staged sources (#106) are read with `{{staged:<source>}}` in the build SQL, replaced by
+the folder of the source's latest run; the manifest lists them under `staged_runs`.
+`flows.fourdn` stages the 4DN experiment-set search (one call, about 3,400 released sets)
+as `raw/4dn/<date>/experiment_sets.ndjson.gz`.
 
 ```
 $GRAPH_OUT_DIR/<YYYY-MM-DD>/{nodes,edges}/<kind>.parquet + manifest.json
@@ -122,8 +129,8 @@ transaction (spec descriptions become column comments). `graph.nodes`/`graph.edg
 | kind | node_id | from | props |
 |---|---|---|---|
 | paper | `pmid:<pmid>` (else `epmc:<source>:<id>`) | `analytics.publications`, `raw.icite_citing_pubs`, `raw.epmc_papers`, `analytics.pubsearch_current` | `pub_year`, `cfde_awardee`, `sources` |
-| grant | `grant:<core project number>` | `raw.reporter_projects` (CFDE), `raw.reporter_citing_projects`, grant ids on Europe PMC records | `cfde`, `activity_code`, `agency_code`, `organization`, `org_country`, `fiscal_year` |
-| dataset | `dataset:<identifier>` (`doi:…`, `mw:ST…`, `lincs:LDG-…`, `exrna:…`, `4dn:…`) | `raw.dataset_mentions` | `identifier`, `resource`, `in_c2m2`, `c2m2_dcc_id` |
+| grant | `grant:<core project number>` | `raw.reporter_projects` (CFDE), `raw.reporter_citing_projects`, grant ids on Europe PMC records, C2M2 projects, the 4DN API | `cfde`, `activity_code`, `agency_code`, `organization`, `org_country`, `fiscal_year`, `cfde_data_producer` |
+| dataset | `dataset:<identifier>` (`doi:…`, `mw:ST…`, `lincs:LDG-…`, `exrna:…`, `4dn:…`, `gtex:…`, `geo:GSE…`) | `raw.dataset_mentions`, every dataset-grade C2M2 collection (not GlyGen, IDG, Kids First, HMP), the 4DN API's sets, experiments and GEO/SRA/ENCODE records | `identifier`, `resource`, `in_c2m2`, `c2m2_dcc_id` |
 | resource | `resource:<slug>` | `raw.dataset_mentions` | — |
 | person | `person:orcid:<ORCID>` when the author record has one, else `person:name:<last name> <first initial>` | authors (iCite, Europe PMC), RePORTER PIs | `orcid`, `method` (orcid \| name) |
 | org | `org:ror:<id>` when ROR chose a match, else `org:<lower-cased name>` | author affiliations, RePORTER organizations, `raw.ror_affiliation_match` | `ror_id`, `country` |
@@ -138,10 +145,12 @@ transaction (spec descriptions become column comments). `graph.nodes`/`graph.edg
 | affiliated | person → org | `paper`, `country` (one edge per paper) |
 | pi_of | person → grant | `nih_profile_id` |
 | held_by | grant → org | `country` |
-| mentions | paper → dataset | `relation` (deposit \| reuse \| mixed \| reference \| unclear), `method`, `sections` |
+| mentions | paper → dataset | `relation` (deposit \| reuse \| mixed \| reference \| unclear), `method`, `sections`; graph files also hold 4DN's own links (`dcc_api:4dn`: `produced_in_pub` = deposit, other `publications_of_set` = reuse) |
 | hosted_by | dataset → resource | — |
 | dataset_funded_by | dataset → grant | graph files only: derived from deposit papers (see [Edge provenance](#edge-provenance)) |
 | same_as | name-keyed person → ORCID-keyed person | graph files only: `method`, `n_orcids` (see [People](#people)) |
+| dataset_funded_by | dataset → grant | graph files only: asserted by C2M2 / the 4DN API, or derived from deposit papers (see [Edge provenance](#edge-provenance)) |
+| part_of | dataset → dataset | graph files only: 4DN experiment → experiment set, experiment set → GEO/SRA/ENCODE record |
 
 ## Size (2026-12-08)
 

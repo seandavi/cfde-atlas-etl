@@ -1,7 +1,6 @@
 -- Route comparison for one edge kind: per (src, dst) link, is it asserted by a source,
 -- only inferred by the build, or both? Then per route, how many links it finds and how
 -- many of those the other kind of route also finds. Set the kind in the first CTE.
--- dataset_funded_by is inferred-only until C2M2 / DCC grant edges land.
 WITH routes AS (
     SELECT * FROM edge_routes WHERE kind = 'dataset_funded_by'
 ),

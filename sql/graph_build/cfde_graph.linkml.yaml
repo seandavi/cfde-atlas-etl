@@ -115,7 +115,8 @@ slots:
     slot_uri: biolink:primary_knowledge_source
     description: >-
       Who asserts the edge: nih:reporter, nih:icite, epmc,
-      cfde-atlas:dataset_mentions, cfde-atlas:inferred. Files keep one row per source
+      cfde-atlas:dataset_mentions, cfde-atlas:inferred, cfde:c2m2:<dcc> (a DCC's C2M2
+      submission), dcc_api:<program> (a program's portal API). Files keep one row per source
       (and method); dedupe across sources when querying.
   knowledge_level:
     slot_uri: biolink:knowledge_level
@@ -162,9 +163,9 @@ slots:
     range: integer
     description: Fiscal year of the RePORTER record used (latest).
   identifier:
-    description: "Canonical identifier (doi:..., mw:ST..., lincs:LDG-..., exrna:..., 4dn:...)."
+    description: "Canonical identifier (doi:..., mw:ST..., lincs:LDG-..., exrna:..., 4dn:..., gtex:..., geo:GSE..., sra:..., encode:...)."
   resource:
-    description: Resource slug the identifier pattern belongs to.
+    description: Resource slug the identifier belongs to (the mention pattern's, else the C2M2 DCC or the repository).
   in_c2m2:
     range: boolean
     description: True when the identifier appears in a DCC's C2M2 submission.
@@ -202,6 +203,13 @@ slots:
     description: >-
       Number of ORCID-keyed people the name-keyed person (src) has a same_as edge to; 1 means
       the name key is unambiguous among people with ORCIDs, more means it pools several.
+  # --- #117: dataset producers (C2M2 projects, 4DN API)
+  cfde_data_producer:
+    range: boolean
+    description: >-
+      True when a producer names the grant behind a CFDE dataset (an asserted
+      dataset_funded_by edge: C2M2 project, 4DN API), so reuse rules can use the
+      dataset's own grant. False for grants seen only through papers.
 
 classes:
   Node:
@@ -248,10 +256,14 @@ classes:
     id_prefixes: [grant]
     annotations:
       id_scheme: "grant:<core project number>, e.g. grant:R01CA123456"
-    slots: [core_project_number, cfde, activity_code, agency_code, organization, org_country, fiscal_year]
+    slots: [core_project_number, cfde, activity_code, agency_code, organization, org_country, fiscal_year, cfde_data_producer]
   Dataset:
     is_a: Node
-    description: A dataset identifier mentioned in Europe PMC full text (#86).
+    description: >-
+      A dataset: an identifier mentioned in Europe PMC full text (#86), a dataset-grade
+      C2M2 collection (HuBMAP, SenNet, SPARC DOIs, 4DN experiment sets and experiments,
+      LINCS, exRNA, GTEx, Metabolomics Workbench studies), or a 4DN set's GEO / SRA /
+      ENCODE record (#117).
     exact_mappings: [biolink:Dataset]
     id_prefixes: [dataset]
     annotations:
@@ -357,7 +369,10 @@ classes:
         description: "How the org was matched: ror | heuristic."
   Mentions:
     is_a: Edge
-    description: A paper's full text mentions a dataset identifier (#86).
+    description: >-
+      A paper mentions a dataset: its full text has the identifier (#86,
+      cfde-atlas:dataset_mentions, a heuristic relation label), or a DCC lists the paper
+      on the dataset (dcc_api:4dn: produced_in_pub is deposit, any other listing reuse).
     exact_mappings: [biolink:mentions]
     slots: [relation, sections]
     slot_usage:
@@ -376,9 +391,11 @@ classes:
     is_a: Edge
     description: >-
       A dataset was funded by a grant. Same predicate as funded_by, for dataset ->
-      grant, from any route. Today only derived (cfde-atlas:inferred, deposit_paper-v1):
-      a paper that deposits the dataset (mentions, relation deposit) acknowledges the
-      grant (funded_by). Asserted routes (C2M2, DCC APIs, DataCite) land here too.
+      grant, from any route. Asserted: the producer names the grant (cfde:c2m2:<dcc>
+      through collection_defined_by_project and the project's award; dcc_api:4dn from
+      the experiment set's award). Derived (cfde-atlas:inferred, deposit_paper-v1): a
+      paper that deposits the dataset (mentions, relation deposit) acknowledges the
+      grant (funded_by).
     related_mappings: [schema:funding]
     slot_usage:
       src: {range: Dataset}
@@ -399,3 +416,14 @@ classes:
       dst: {range: Person}
       method:
         description: "orcid_author_record | coauthor_overlap-v1 | institution_overlap-v1."
+  # --- #117: dataset -> dataset
+  PartOf:
+    is_a: Edge
+    description: >-
+      A dataset is part of a larger one: a 4DN experiment of its experiment set, or a
+      4DN experiment set of the GEO series / SRA / ENCODE record holding its data
+      (dcc_api:4dn).
+    exact_mappings: [biolink:part_of]
+    slot_usage:
+      src: {range: Dataset}
+      dst: {range: Dataset}
