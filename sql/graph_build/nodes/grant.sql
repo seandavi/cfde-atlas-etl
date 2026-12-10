@@ -4,6 +4,11 @@ WITH seen AS (
     SELECT core_project_number, 'reporter_citing', fetched_at FROM pg.raw.reporter_citing_projects
     UNION ALL
     SELECT substr(dst, 7), source, as_of FROM funded_by
+    UNION ALL
+    -- producers naming the grant behind a dataset (#117): c2m2 | 4dn
+    SELECT substr(dst, 7), CASE WHEN primary_knowledge_source LIKE 'cfde:c2m2:%' THEN 'c2m2'
+                                ELSE split_part(primary_knowledge_source, ':', 2) END, as_of
+    FROM dataset_grant
 ),
 k AS (
     SELECT core, list_sort(list_distinct(list(source))) AS source, max(fetched_at) AS as_of
@@ -18,6 +23,7 @@ SELECT 'grant:' || k.core AS node_id,
        d.rec -> 'organization' ->> 'org_name' AS organization,
        d.rec -> 'organization' ->> 'org_country' AS org_country,
        (d.rec ->> 'fiscal_year')::INT AS fiscal_year,
+       k.core IN (SELECT substr(dst, 7) FROM dataset_grant) AS cfde_data_producer,
        k.source,
        k.as_of
 FROM k

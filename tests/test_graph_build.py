@@ -187,3 +187,29 @@ def test_person_keys_and_same_as() -> None:
         ("person:orcid:A", "orcid_author_record", "knowledge_assertion", 2),
         ("person:orcid:B", "orcid_author_record", "knowledge_assertion", 2),
     ]
+
+
+def test_staged_placeholder_reads_latest_run(tmp_path: Path, monkeypatch) -> None:
+    from cfde_atlas_etl.staging import stage
+
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    with stage("demo") as run:
+        run.write_ndjson("people", [{"k": "a", "n": 1}, {"k": "b", "n": 2}])
+    people = (
+        "CREATE OR REPLACE TEMP TABLE people AS SELECT * FROM '{{staged:demo}}/people.ndjson.gz';"
+    )
+    out, r = build(tmp_path, **{"shared/10_people.sql": people})
+    assert gb.counts(out, r["spec"])["nodes"]["person"] == 2
+    assert gb.staged_runs(tmp_path / "sql") == {"demo": str(run.path)}
+
+
+def test_core_project_from_c2m2_project_fields() -> None:
+    # 4DN puts the award in the project name, SPARC in the local id; others name none.
+    con = duckdb.connect()
+    con.execute((gb.SQL_DIR / "_macros.sql").read_text())
+    got = con.execute(
+        "SELECT core_project(regexp_extract(x, '^\\S+')) FROM (VALUES "
+        "('1U01DK127422-01 - Andrew Belmont'), ('U41NS129514S1'), ('OD008540-01'), "
+        "('75N95024D00038'), ('EXR-KJENS1ADPD0000-ST'), ('TMC - University of Pennsylvania')) t(x)"
+    ).fetchall()
+    assert [g for (g,) in got] == ["U01DK127422", "U41NS129514", None, None, None, None]

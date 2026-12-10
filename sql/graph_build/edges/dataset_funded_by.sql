@@ -1,3 +1,9 @@
+-- Asserted (#117): the producer names the grant (C2M2 projects, the 4DN API).
+SELECT src, dst, primary_knowledge_source,
+       'knowledge_assertion' AS knowledge_level, 'automated_agent' AS agent_type,
+       NULL::VARCHAR AS method, as_of, evidence, NULL::VARCHAR[] AS derived_from
+FROM dataset_grant
+UNION ALL
 -- Derived: dataset -> grant when a paper that deposits the dataset (mentions, relation
 -- deposit) acknowledges the grant (funded_by, any source). One row per (dataset, grant);
 -- derived_from lists every supporting mentions and funded_by edge_id.
