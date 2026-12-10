@@ -25,6 +25,7 @@ Requires GITHUB_TOKEN in env. Without one, the unauthenticated rate limit
 from __future__ import annotations
 
 import asyncio
+import datetime as dt
 import logging
 import os
 import re
@@ -221,6 +222,9 @@ async def stage_github(
         " (matches name, description, topics)",
     }
     with staging.stage("github", meta=meta) as run:
+        # the build reads as_of here, not from manifest.json: an optional source's empty run
+        # ({{staged?:github}}) only has empty ndjson.gz files
+        run.write_ndjson("run", [{"as_of": dt.datetime.now(dt.UTC).isoformat()}])
         run.write_ndjson("repos", sorted(repos.values(), key=lambda r: r["full_name"].lower()))
         run.write_ndjson("grant_hits", grant_hits)
         run.write_ndjson("drc_code", drc)
