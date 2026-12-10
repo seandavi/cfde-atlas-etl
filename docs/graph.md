@@ -295,7 +295,7 @@ uv run python -m cfde_atlas_etl.flows.portal_publications lincs hubmap # some
 
 | list | source | rows → `uses` | `consortium` |
 |---|---|---|---|
-| `impc` | IMPC/KOMP2 publications API, `status = reviewed` only (false positives and pending dropped); evidence: alleles and their projects (KOMP, EUCOMM, …), so the KOMP2 subset is a filter | paper → `resource:impc` | `consortiumPaper` |
+| `impc` | IMPC publications API, `status = reviewed` only (false positives and pending dropped); evidence: alleles, their projects (KOMP, EUCOMM, …) and the KOMP allele symbols. `komp_allele` = the paper used a KOMP-made allele (symbol contains `(KOMP)`): reports choose loose (all IMPC papers) or strict (`komp_allele`). The API has no production or phenotyping center fields, so there is no center test | paper → `resource:komp2` (KOMP2 is the Common Fund partner; its portal is IMPC's) | `consortiumPaper` |
 | `lincs` | LINCS `api/v1/publications`; evidence: activity flags (dataAnalysis, signatureGeneration, …) | paper → `resource:lincs` | `centerPub` |
 | `cfde_workbench` | records embedded in `cfde.cloud/info/publications`, one row per DCC tag; evidence: landmark, R03 grant numbers, keywords. Records with no DCC tag (R03- or center-only) give no row | paper → `resource:<dcc slug>` | null |
 | `hubmap` | HuBMAP `Publication` entities; evidence: HuBMAP id, collection DOI, number of ancestor entities | paper → `resource:hubmap` | null |
@@ -310,7 +310,10 @@ the list, else Europe PMC) with source `<list>_publications`; they get no new iC
 RePORTER enrichment. Resource-level only: HuBMAP's ancestor datasets and IMPC's alleles
 stay in `evidence`.
 
-2026-12-10 (IMPC: API down all day, HTTP 503; staged when it is back):
+IMPC is an optional source in the build (`{{staged?:impc_publications}}`): its API is
+often down, the flow then keeps the previous run, and with no run at all IMPC adds no rows.
+
+2026-12-10:
 
 | list | records | papers with an edge | new paper nodes | CFDE-awardee papers | outside |
 |---|---|---|---|---|---|
@@ -318,6 +321,7 @@ stay in `evidence`.
 | kidsfirst | 340 | 331 (333 of 340 titles matched) | 216 | 10 | — |
 | cfde_workbench | 107 | 64 (80 rows over 19 DCCs; 8 of 9 DOI-only resolved) | 19 | 31 | — |
 | hubmap | 16 | 16 | 3 | 3 | — |
+| impc (**partial**: page 0 only, 1,000 of 13,551 records; API 503 since) | 1,000 (861 reviewed) | 861 (246 with a KOMP allele) | 860 | — | 816 (237 strict) |
 
 `sql/graph/05_curated_vs_mined_reuse.sql` compares each list with the dataset mentions,
 per resource (`mentioned`: the full-text scan finds the paper mentioning one of the
@@ -327,12 +331,13 @@ resource's datasets; `any_route`: any `mentions` edge, repository links included
 |---|---|---|---|---|---|---|
 | lincs → lincs | 520 | 60 | 2 | 0 | 2 | 2 |
 | kidsfirst → kidsfirst | 331 | 39 | 0 | 0 | 0 | 0 |
+| impc → komp2 | 861 | 0 | 0 | 0 | 0 | 0 |
 | hubmap → hubmap | 16 | 8 | 7 | 3 | 10 | 7 |
 | cfde_workbench → metabolomics | 8 | 3 | 3 | 0 | 179 | 179 |
 | cfde_workbench → 4dn | 3 | 0 | 0 | 0 | 82 | 82 |
 
 The lists and the scan barely overlap: almost every listed paper is invisible to the ID
-scan (LINCS 518 of 520, Kids First all), and the scan's reuse papers are almost all
+scan (LINCS 518 of 520, Kids First and IMPC all), and the scan's reuse papers are almost all
 missing from the lists. The lists are mostly reuse the scan can't see, not a check on its
 labels; only HuBMAP's 7 overlapping papers say anything about label precision.
 
