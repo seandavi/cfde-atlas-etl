@@ -46,7 +46,9 @@ What it covers:
   anatomy/assay/disease vocabularies).
 - GitHub activity, Google Analytics for CFDE sites, MCP server usage.
 - A property graph joining all of it: graph.nodes(node_id, kind, label, props) and
-  graph.edges(src, dst, kind, props); kinds paper, grant, dataset, resource, person, org.
+  graph.edges(src, dst, kind, props), views over typed tables graph.n_<kind> /
+  graph.e_<kind>. Edges keep one row per source and method; props carries provenance
+  (primary_knowledge_source, knowledge_level, method, evidence).
 
 Start with about_data for coverage and freshness, list_tables / describe_table for the
 schema (column comments are the contract), then run_query. Use find_nodes,
@@ -85,7 +87,7 @@ async def _lifespan(_server: MCPServer) -> AsyncIterator[None]:
 mcp = MCPServer(
     "CFDE Atlas data",
     instructions=INSTRUCTIONS,
-    version="0.1.0",
+    version="0.2.0",
     website_url="https://github.com/seandavi/cfde-atlas-etl",
     lifespan=_lifespan,
 )
@@ -224,7 +226,16 @@ def run_query(
 
 NodeKind = Literal["paper", "grant", "dataset", "resource", "person", "org"]
 EdgeKind = Literal[
-    "cites", "funded_by", "authored", "affiliated", "pi_of", "held_by", "mentions", "hosted_by"
+    "cites",
+    "funded_by",
+    "authored",
+    "affiliated",
+    "pi_of",
+    "held_by",
+    "mentions",
+    "hosted_by",
+    "dataset_funded_by",
+    "same_as",
 ]
 
 
@@ -242,7 +253,8 @@ def find_nodes(
 ) -> list[dict[str, Any]]:
     """Look up graph nodes by label or id, to get node_ids for graph_neighbors / graph_paths.
     Node ids are namespaced: pmid:<pmid>, grant:<core project>, dataset:<identifier>,
-    resource:<slug>, person:<last name> <initial>, org:ror:<id> or org:<name>."""
+    resource:<slug>, person:orcid:<ORCID> or person:name:<last name> <initial> (linked by
+    same_as edges), org:ror:<id> or org:<name>."""
     pattern = f"%{query}%"
     return db().fetch(
         "SELECT node_id, kind, label, props FROM graph.nodes "
@@ -268,7 +280,8 @@ def graph_neighbors(
     limit: Annotated[int, Field(ge=1, le=1000)] = 100,
 ) -> dict[str, Any]:
     """Edges touching one node, with the node at the other end. Also returns the total count
-    per edge kind so you know what was cut off by `limit`."""
+    per edge kind so you know what was cut off by `limit`. A link several sources assert
+    appears once per source and method (see props.primary_knowledge_source)."""
     node = db().fetch(
         "SELECT node_id, kind, label, props FROM graph.nodes WHERE node_id = %s", (node_id,)
     )
@@ -307,7 +320,7 @@ MAX_EDGES = 60_000
 def _expand(frontier: set[str], kinds: list[str] | None, budget: int) -> list[dict[str, Any]]:
     """Edges touching the frontier, at most `budget` + 1 (one extra signals the cap)."""
     return db().fetch(
-        "SELECT src, dst, kind FROM graph.edges "
+        "SELECT DISTINCT src, dst, kind FROM graph.edges "
         "WHERE (src = ANY(%(f)s) OR dst = ANY(%(f)s)) AND (%(k)s::text[] IS NULL OR kind = ANY(%(k)s)) "
         "LIMIT %(lim)s",
         {"f": list(frontier), "k": kinds, "lim": budget + 1},

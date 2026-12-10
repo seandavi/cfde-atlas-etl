@@ -51,6 +51,9 @@ CREATE OR REPLACE TABLE mentions AS
 CREATE OR REPLACE TABLE hosted_by AS SELECT DISTINCT src, dst FROM '{d}/edges/hosted_by.parquet';
 CREATE OR REPLACE TABLE dataset_funded_by AS
     SELECT DISTINCT src, dst FROM '{d}/edges/dataset_funded_by.parquet';
+-- name-keyed person -> ORCID-keyed person, one row per method (docs/graph.md "People").
+CREATE OR REPLACE TABLE same_as AS
+    SELECT DISTINCT src, dst, method, n_orcids FROM '{d}/edges/same_as.parquet';
 -- Every edge row with its provenance (not deduped), for route comparisons.
 CREATE OR REPLACE TABLE edge_routes AS
     SELECT regexp_extract(filename, '([^/]+)\.parquet$', 1) AS kind, edge_id, src, dst,

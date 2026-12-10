@@ -7,20 +7,26 @@ awardee papers, the papers that cite them, the grants behind both, the datasets
 papers mention (deposit or reuse), and the people and organizations involved.
 Issue #87; dataset mentions come from #86.
 
-Two materialized views:
+The graph is built as parquet files (below) and loaded into Postgres as typed tables
+`graph.n_<kind>` / `graph.e_<kind>`, with two views over them:
 
 - `graph.nodes(node_id, kind, label, props jsonb)`
 - `graph.edges(src, dst, kind, props jsonb)`
 
-Rebuild with `SELECT graph.refresh()` (about 40 s). `flows.refresh_graph` runs it
-near the end of `flows.load_all`. `graph.dangling_edges` lists edges whose
-endpoints are missing from `graph.nodes` and should always be empty.
+`props` is the rest of the kind's columns as JSON; on edges that includes the provenance
+slots (`edge_id`, `primary_knowledge_source`, `knowledge_level`, `method`, `evidence`,
+...), and an edge has one row per source and method. `load-pg` generates both views
+from the LinkML schema (a `UNION ALL` over every kind), so a new kind appears in them
+without a migration. The `graph.refresh()` materialized views of migrations 0039–0043
+were retired by migration 0045 (#120); `graph.v_authorship`, `graph.v_grant_details`
+(read by `flows.ror_match`) and the SQL helpers `graph.person_key()`, `org_name()`,
+`org_country()`, `core_project()`, `reporter_org_affiliation()` (used by those views and
+`analytics.program_deposits`) remain.
 
 ## Graph files
 
-The same graph is also built as parquet files, one per node kind and per edge kind
-(`cfde_atlas_etl.graph_build`, run by `flows.graph_files` right after `refresh_graph`
-in `flows.load_all`). DuckDB reads `raw.*` / `analytics.*` from Postgres (read-only)
+One parquet file per node kind and per edge kind (`cfde_atlas_etl.graph_build`, run by
+`flows.graph_files` near the end of `flows.load_all`). DuckDB reads `raw.*` / `analytics.*` from Postgres (read-only)
 and runs `sql/graph_build/`: `_macros.sql` (DuckDB ports of `graph.person_key()`,
 `org_name()`, `org_country()`, `core_project()`), `shared/*.sql` (ports of
 `graph.v_grant_details`, `v_funded_by`, `v_authorship`, `v_affiliation_org`), then
@@ -103,26 +109,21 @@ $GRAPH_OUT_DIR/README.md                  layout, kinds, columns, ids, provenanc
 `GRAPH_OUT_DIR` defaults to `/data/davsean/data/cfde-graph`. Checks: columns and types
 match the schema, node ids unique (within and across kinds), edge keys unique,
 `knowledge_level` / `agent_type` hold enum values, every edge endpoint is a node of the
-declared kind. Differences from `graph.nodes`/`graph.edges`:
-
-- Props are typed columns (no `props` JSON); every node has `source` and `as_of`, every
-  edge the provenance slots above.
-- Edge files keep one row per source and method (`funded_by` from `nih:reporter` and
-  `epmc` separately), so dedupe on the edge key minus `primary_knowledge_source` and
-  `method` for one row per link. `dataset_funded_by` has no `graph.edges` counterpart.
-- When several RePORTER records of a grant share its latest fiscal year, both the build
-  and `graph.v_grant_details` (migration 0043) take the lowest `project_num`.
+declared kind. Edge files keep one row per source and method (`funded_by` from
+`nih:reporter` and `epmc` separately), so dedupe on the edge key minus
+`primary_knowledge_source` and `method` for one row per link. When several RePORTER
+records of a grant share its latest fiscal year, the build takes the lowest
+`project_num`.
 
 ```bash
 uv run python -m cfde_atlas_etl.graph_build build     # build + check + move latest
-uv run python -m cfde_atlas_etl.graph_build load-pg   # latest -> graph.n_<kind>, graph.e_<kind>
-uv run python -m cfde_atlas_etl.graph_build parity    # per-kind counts vs graph.nodes/edges (derived edges excluded)
+uv run python -m cfde_atlas_etl.graph_build load-pg   # latest -> graph.n_<kind>, graph.e_<kind>, views
 uv run python -m cfde_atlas_etl.graph_build check DIR
 ```
 
 `load-pg` replaces the typed tables `graph.n_<kind>` / `graph.e_<kind>` in one
-transaction (spec descriptions become column comments). `graph.nodes`/`graph.edges` and
-`graph.refresh()` are unchanged and still feed the chat app and MCP server.
+transaction (spec descriptions become column comments) and recreates the
+`graph.nodes`/`graph.edges` views, which the chat app and MCP server read.
 
 ## Nodes
 
@@ -137,20 +138,19 @@ transaction (spec descriptions become column comments). `graph.nodes`/`graph.edg
 
 ## Edges
 
-| kind | src → dst | props |
+| kind | src → dst | kind-specific columns (besides the provenance slots) |
 |---|---|---|
 | cites | citing paper → CFDE awardee paper | — |
-| funded_by | paper → grant | `via` (reporter \| epmc) |
-| authored | person → paper | `position`, `n_authors`, `last` |
+| funded_by | paper → grant | — (`primary_knowledge_source` `nih:reporter` \| `epmc`) |
+| authored | person → paper | `position`, `n_authors`, `is_last` |
 | affiliated | person → org | `paper`, `country` (one edge per paper) |
 | pi_of | person → grant | `nih_profile_id` |
 | held_by | grant → org | `country` |
-| mentions | paper → dataset | `relation` (deposit \| reuse \| mixed \| reference \| unclear), `method`, `sections`; graph files also hold 4DN's own links (`dcc_api:4dn`: `produced_in_pub` = deposit, other `publications_of_set` = reuse) |
+| mentions | paper → dataset | `relation` (deposit \| reuse \| mixed \| reference \| unclear), `sections`; also 4DN's own links (`dcc_api:4dn`: `produced_in_pub` = deposit, other `publications_of_set` = reuse) |
 | hosted_by | dataset → resource | — |
-| dataset_funded_by | dataset → grant | graph files only: derived from deposit papers (see [Edge provenance](#edge-provenance)) |
-| same_as | name-keyed person → ORCID-keyed person | graph files only: `method`, `n_orcids` (see [People](#people)) |
-| dataset_funded_by | dataset → grant | graph files only: asserted by C2M2 / the 4DN API, or derived from deposit papers (see [Edge provenance](#edge-provenance)) |
-| part_of | dataset → dataset | graph files only: 4DN experiment → experiment set, experiment set → GEO/SRA/ENCODE record |
+| dataset_funded_by | dataset → grant | asserted by C2M2 / the 4DN API, or derived from deposit papers (see [Edge provenance](#edge-provenance)) |
+| same_as | name-keyed person → ORCID-keyed person | `n_orcids` (see [People](#people)) |
+| part_of | dataset → dataset | 4DN experiment → experiment set, experiment set → GEO/SRA/ENCODE record |
 
 ## Size (2026-12-08)
 

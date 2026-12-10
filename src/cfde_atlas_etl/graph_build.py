@@ -12,8 +12,8 @@ node kind and per edge kind in the order of the LinkML schema
     <GRAPH_OUT_DIR>/latest -> <YYYY-MM-DD>          (moved only after the checks pass)
 
     uv run python -m cfde_atlas_etl.graph_build build      # build + check
-    uv run python -m cfde_atlas_etl.graph_build load-pg    # latest -> graph.n_<kind>, graph.e_<kind>
-    uv run python -m cfde_atlas_etl.graph_build parity     # latest vs graph.nodes / graph.edges
+    uv run python -m cfde_atlas_etl.graph_build load-pg    # latest -> graph.n_<kind>, graph.e_<kind>,
+                                                           # views graph.nodes / graph.edges
     uv run python -m cfde_atlas_etl.graph_build check [DIR]
 """
 
@@ -386,13 +386,51 @@ def build(database_url: str, root: Path | None = None, sql_dir: Path = SQL_DIR) 
     return m
 
 
+VIEW_COMMENTS = {
+    "nodes": "All graph nodes, one row per node: a view over the typed graph.n_<kind> tables "
+    "(graph_build load-pg, docs/graph.md). props holds the kind's other columns "
+    "(source, as_of, ...).",
+    "edges": "All graph edges src -> dst, one row per source and method (a link several "
+    "routes assert has several rows): a view over the typed graph.e_<kind> tables "
+    "(graph_build load-pg, docs/graph.md). props holds the kind's other columns, provenance "
+    "included (edge_id, primary_knowledge_source, knowledge_level, agent_type, method, as_of, "
+    "evidence, derived_from).",
+}
+
+
+def union_views_sql(spec: dict[str, Any]) -> list[str]:
+    """Postgres DDL for graph.nodes(node_id, kind, label, props) and
+    graph.edges(src, dst, kind, props): UNION ALL over every kind in the spec."""
+    shapes = {  # group -> (view columns, select list; {k} is the kind)
+        "nodes": (
+            "node_id, kind, label, props",
+            "t.node_id::text, '{k}'::text, t.label::text, to_jsonb(t) - ARRAY['node_id', 'label']",
+        ),
+        "edges": (
+            "src, dst, kind, props",
+            "t.src::text, t.dst::text, '{k}'::text, to_jsonb(t) - ARRAY['src', 'dst']",
+        ),
+    }
+    ddl = []
+    for group, prefix in GROUPS.items():
+        cols, select = shapes[group]
+        body = " UNION ALL ".join(
+            f"SELECT {select.format(k=kind)} FROM graph.{prefix}_{kind} t" for kind in spec[group]
+        )
+        ddl.append(f"CREATE VIEW graph.{group} ({cols}) AS {body}")
+        ddl.append(f"COMMENT ON VIEW graph.{group} IS {_lit(VIEW_COMMENTS[group])}")
+    return ddl
+
+
 def load_postgres(database_url: str, build: Path | None = None) -> dict[str, int]:
-    """Replace graph.n_<kind> / graph.e_<kind> with a build's files, in one transaction."""
+    """Replace graph.n_<kind> / graph.e_<kind> with a build's files and recreate the
+    graph.nodes / graph.edges views over them, in one transaction."""
     build = (build or out_root() / "latest").resolve()
     spec = load_spec()
     con = _attach(database_url, read_only=False)
     loaded: dict[str, int] = {}
     con.execute("BEGIN")
+    con.execute("CALL postgres_execute('pg', 'DROP VIEW IF EXISTS graph.edges, graph.nodes')")
     for group, prefix in GROUPS.items():
         for kind, k in spec[group].items():
             table = f"graph.{prefix}_{kind}"
@@ -413,6 +451,7 @@ def load_postgres(database_url: str, build: Path | None = None) -> dict[str, int
             loaded[f"{prefix}_{kind}"] = int(
                 (con.execute(f"SELECT count(*) FROM pg.{table}").fetchone() or (0,))[0]
             )
+    con.execute("CALL postgres_execute('pg', ?)", ["; ".join(union_views_sql(spec))])
     con.execute("COMMIT")
     return loaded
 
@@ -429,37 +468,9 @@ def _lit(s: str) -> str:
     return "'" + s.replace("'", "''") + "'"
 
 
-def parity(database_url: str, build: Path | None = None) -> list[dict[str, Any]]:
-    """Per-kind counts: files (rows, distinct links) vs graph.nodes / graph.edges."""
-    build = (build or out_root() / "latest").resolve()
-    spec = load_spec()
-    con = _attach(database_url)
-    pg = dict(
-        con.execute(
-            "SELECT * FROM postgres_query('pg', $$SELECT 'nodes:' || kind, count(*) FROM graph.nodes "
-            "GROUP BY 1 UNION ALL SELECT 'edges:' || kind, count(*) FROM graph.edges GROUP BY 1$$)"
-        ).fetchall()
-    )
-    rows = []
-    for group in GROUPS:
-        for kind, k in spec[group].items():
-            # one row per link, across sources; graph.edges has no derived edges
-            link = ", ".join(c for c in k["key"] if c not in PROVENANCE_KEY)
-            where = "knowledge_level <> 'logical_entailment'" if group == "edges" else "true"
-            n, links = con.execute(
-                f"SELECT count(*), count(DISTINCT ({link})) FILTER ({where}) "
-                f"FROM '{build / group / kind}.parquet'"
-            ).fetchone() or (0, 0)
-            p = int(pg.get(f"{group}:{kind}", 0))
-            rows.append(
-                {"kind": f"{group}/{kind}", "rows": n, "links": links, "pg": p, "diff": links - p}
-            )
-    return rows
-
-
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument("command", choices=["build", "load-pg", "parity", "check"])
+    p.add_argument("command", choices=["build", "load-pg", "check"])
     p.add_argument("dir", nargs="?", type=Path, help="build dir (default <GRAPH_OUT_DIR>/latest)")
     a = p.parse_args()
     if a.command == "check":
@@ -471,14 +482,8 @@ def main() -> None:
     url = get_settings().database_url
     if a.command == "build":
         print(json.dumps(build(url), indent=2))
-    elif a.command == "load-pg":
-        print(json.dumps(load_postgres(url, a.dir), indent=2))
     else:
-        for r in parity(url, a.dir):
-            print(
-                f"{r['kind']:22} rows={r['rows']:>8} links={r['links']:>8} pg={r['pg']:>8} "
-                f"diff={r['diff']:>+6}"
-            )
+        print(json.dumps(load_postgres(url, a.dir), indent=2))
 
 
 if __name__ == "__main__":

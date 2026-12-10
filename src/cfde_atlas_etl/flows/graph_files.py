@@ -1,6 +1,7 @@
-"""Build the graph as parquet files, load them into Postgres, log parity.
+"""Build the graph as parquet files and load them into Postgres (graph.n_* / graph.e_*
+tables and the graph.nodes / graph.edges views over them).
 
-Runs cfde_atlas_etl.graph_build after refresh_graph in flows.load_all; standalone:
+Runs cfde_atlas_etl.graph_build near the end of flows.load_all; standalone:
 
     uv run python -m cfde_atlas_etl.flows.graph_files
 """
@@ -25,10 +26,7 @@ async def graph_files() -> dict[str, Any]:
     logger.info("graph files built: %s", m["counts"])
     loaded = await asyncio.to_thread(graph_build.load_postgres, url)
     logger.info("graph.n_* / graph.e_* loaded: %s", loaded)
-    diffs = [r for r in await asyncio.to_thread(graph_build.parity, url) if r["diff"]]
-    if diffs:
-        logger.warning("graph files vs graph.nodes/edges differ: %s", diffs)
-    return {"manifest": m, "loaded": loaded, "parity_diffs": diffs}
+    return {"manifest": m, "loaded": loaded}
 
 
 if __name__ == "__main__":

@@ -44,7 +44,6 @@ from cfde_atlas_etl.flows.projects import load_projects
 from cfde_atlas_etl.flows.publications import load_publications
 from cfde_atlas_etl.flows.pubsearch_evidence import pubsearch_evidence
 from cfde_atlas_etl.flows.pubsearch_run import pubsearch_run
-from cfde_atlas_etl.flows.refresh_graph import refresh_graph
 from cfde_atlas_etl.flows.refresh_inventory import refresh_inventory
 from cfde_atlas_etl.flows.ror_match import ror_match
 from cfde_atlas_etl.runlog import flow
@@ -149,9 +148,8 @@ async def load_all() -> dict[str, Any]:
     # ROR matching reads graph.v_* (live views), so it can run before the rebuild (#89).
     name, ror = await _safe("ror_match", ror_match)
     results[name] = ror
-    name, gr = await _safe("graph", refresh_graph)
-    results[name] = gr
-    # The same graph as parquet files (GRAPH_OUT_DIR), then typed graph.n_* / graph.e_* tables.
+    # The graph as parquet files (GRAPH_OUT_DIR), then typed graph.n_* / graph.e_* tables
+    # and the graph.nodes / graph.edges views over them.
     name, gf = await _safe("graph_files", graph_files)
     results[name] = gf
 
