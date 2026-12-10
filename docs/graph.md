@@ -548,6 +548,8 @@ is `MaayanLab/Playbook-Workflow-Builder`). Everything lands as staged source `gi
 `repos.ndjson.gz` (repo objects as returned), `grant_hits.ndjson.gz` (grant, repo,
 `topic_match`) and `drc_code.ndjson.gz` (the DRC rows used, with the repo's current name).
 The `raw.github_*` tables behind `analytics.github_repos` keep only the CFDE awards' repos.
+`github` is an optional source (`{{staged?:github}}`): with no staged run the software kinds
+are empty; `run.ndjson.gz` holds the run's `as_of`.
 
 ```bash
 uv run python -m cfde_atlas_etl.flows.github                            # in load_all
@@ -566,7 +568,8 @@ The build (`shared/54_github.sql`) adds:
   the repo's grant is a `resource_funded_by` grant; `derived_from` lists both edges.
 
 Build 2026-12-10: 230 software nodes; 250 `software_funded_by` (222 repos, 16 grants;
-HuBMAP's OT2OD030545 149, SMaHT's UM1DA058230 26, 4DN 14 + 14, ICC 13, SenNet 10, TC 10);
+HuBMAP's OT2OD030545 149, SMaHT's UM1DA058230 26, 4DN 14 + 14, ICC 13 (`nih-cfde/programets` is
+archived and untagged on purpose), SenNet 10, TC 10);
 242 `software_attributed_to` (231 derived over 221 repos, 11 `cfde:drc` over 8 repos and 7
 programs). None of the 521 `cfde_data_producer` grants outside the program registry and the
 CFDE awards is a topic on any repo. Not done: program-name topics (`hubmap`, `4dn`, `cfde`)
