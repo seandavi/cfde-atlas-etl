@@ -3,8 +3,8 @@ license gating and dataset filter, on tiny tables."""
 
 from __future__ import annotations
 
-import importlib.util
 import json
+import runpy
 from pathlib import Path
 
 import duckdb
@@ -16,12 +16,9 @@ ROOT = Path(__file__).resolve().parents[1]
 COLS = "pmcid, passage_sha, passage_index, section_type, start_offset, end_offset, exact, prefix, suffix, sentence, quote_sha"
 
 
-def _stage_module():
-    spec = importlib.util.spec_from_file_location("stage_lake", ROOT / "scripts" / "stage_lake.py")
-    mod = importlib.util.module_from_spec(spec)
-    assert spec.loader
-    spec.loader.exec_module(mod)
-    return mod
+def _stage_module() -> dict:
+    """scripts/stage_lake.py's globals (a script, not a package module)."""
+    return runpy.run_path(str(ROOT / "scripts" / "stage_lake.py"))
 
 
 def _row(pmcid: str, exact: str, sentence: str, n: int = 0) -> str:
@@ -72,7 +69,7 @@ def staged(tmp_path: Path) -> duckdb.DuckDBPyConnection:
         ") t(pmcid, pmid, doi, title, license, snapshot_version)"
     )
     con.execute("CREATE TABLE lake.icite.metadata AS SELECT 11 pmid, 2024 AS year")
-    stage.build_pmc_mentions(con, "acc", "nm", repo_run)
+    stage["build_pmc_mentions"](con, "acc", "nm", repo_run)
     return con
 
 
