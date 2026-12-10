@@ -1,0 +1,218 @@
+i	stratum	src	dst	use_type	attribution	reason
+0	dataset/4dn/asserted	pmid:40012008	dataset:4dn:4DNESUVYMFW8	deposit		raw data produced in this paper on the 4DN portal
+1	dataset/4dn/asserted	pmid:38979149	dataset:4dn:4DNESTAJJM3X	reuse_analysis		LAD annotations downloaded from the 4DN portal and used
+2	dataset/4dn/asserted	pmid:39695169	dataset:4dn:4DNFIVO3FNLK	reuse_methods		processed Hi-C file integrated into a knowledge graph resource
+3	dataset/4dn/asserted	epmc:PMC:PMC9438259	dataset:4dn:4DNESFWILAC9	unclear		reference-list data citation only
+4	dataset/4dn/asserted	pmid:39008525	dataset:4dn:4DNES3QAGOZZ	reuse_methods		Hi-C maps used to evaluate a TAD caller
+5	dataset/4dn/predicted	pmid:41820618	dataset:geo:GSE138688	reuse_analysis	no	listed among public naive/primed hPSC datasets compared; trophoblast lab deposit
+6	dataset/4dn/predicted	pmid:33334823	dataset:geo:GSE124936	reuse_analysis	no	Dlx ChIP-seq peaks downloaded for integrative analysis; neurodevelopment lab deposit
+7	dataset/4dn/predicted	pmid:39764062	dataset:geo:GSE276851	deposit	unsure	data produced in this study; 3D-genome lab deposit (sn-m3C-seq), GEO only
+8	dataset/4dn/predicted	pmid:30526554	dataset:geo:GSE122016	deposit	no	own methylation data deposited; diet study, not 4DN data
+9	dataset/4dn/predicted	pmid:31973766	dataset:geo:GSE72816	reuse_analysis	unsure	GM12878 ChIA-PET obtained from GEO; 3D-genome lab deposit
+10	dataset/b2ai_voice/predicted	pmid:39537590	dataset:geo:GSE248941	deposit	no	own ADAR data deposited; not Bridge2AI-Voice
+11	dataset/exrna/asserted	epmc:PMC:6616370	dataset:exrna:EXR-MTEWA1cHYLo6-AN	reuse_analysis		table of exRNA Atlas datasets with n used in analysis
+12	dataset/exrna/asserted	epmc:PMC:PMC10213969	dataset:geo:GSE67004	reuse_methods		public data used for comparing tools
+13	dataset/exrna/asserted	epmc:PMC:6616370	dataset:geo:GSE121865	reuse_analysis		HDL small RNA-seq samples from the exRNA Atlas used
+14	dataset/exrna/asserted	pmid:39827990	dataset:geo:GSE121874	reuse_methods		dataset included in an exercise gene-expression database
+15	dataset/exrna/asserted	epmc:PMC:6616370	dataset:exrna:EXR-SADAS1UJ0CzW-AN	reuse_analysis		same paper as #11
+16	dataset/exrna/predicted	pmid:28878208	dataset:geo:GSE100317	deposit	no	own melanoma microarray deposited
+17	dataset/exrna/predicted	pmid:28541289	dataset:geo:GSE81914	deposit	no	own muscle miRNA data deposited
+18	dataset/exrna/predicted	pmid:31091699	dataset:geo:GSE59958	unclear	unsure	fragment naming a GEO series for AKI mice; may be the authors' earlier data
+19	dataset/exrna/predicted	pmid:33581077	dataset:geo:GSE95683	reuse_analysis	no	Hydro-tRNAseq raw data listed as a used resource (key resources table)
+20	dataset/exrna/predicted	pmid:34692796	dataset:geo:GSE52601	reuse_analysis	no	GEO heart-failure series downloaded and analyzed; lab deposit, not exRNA Atlas data
+21	dataset/glygen/predicted	pmid:33737747	dataset:geo:GSE163258	deposit	no	own S. mutans data deposited
+22	dataset/gtex/predicted	pmid:42179041	dataset:dbgap:phs000424	reuse_analysis	yes	GTEx WGS and RNA-seq downloaded from AnVIL
+23	dataset/gtex/predicted	pmid:39095531	dataset:dbgap:phs000424	reuse_analysis	yes	approved use of GTEx age data via dbGaP
+24	dataset/gtex/predicted	pmid:40595026	dataset:geo:GSE50244	reuse_analysis	no	islet series retrieved from GEO; not GTEx data
+25	dataset/gtex/predicted	epmc:PMC:5831504	dataset:dbgap:phs000424	reuse_analysis	yes	GTEx adrenal RNA-seq obtained via dbGaP
+26	dataset/gtex/predicted	epmc:PMC:9790998	dataset:dbgap:phs000424	reuse_analysis	yes	GTEx v8 genotypes and RNA-seq obtained from dbGaP
+27	dataset/hmp/asserted	pmid:28480145	dataset:dbgap:phs000228	reuse_analysis		HMP subject information used
+28	dataset/hmp/asserted	pmid:41972755	dataset:dbgap:phs000228	reuse_methods		HMP metagenomes downloaded to develop an ML approach
+29	dataset/hmp/asserted	epmc:PMC:5535273	dataset:dbgap:phs000228	mention_only		resource table and description of HMP inclusion criteria
+30	dataset/hmp/asserted	epmc:PMC:PMC10223547	dataset:dbgap:phs000228	reuse_methods		HMP metadata used to build a power-analysis package
+31	dataset/hmp/asserted	pmid:25604788	dataset:dbgap:phs000228	unclear		bare accession fragment
+32	dataset/hmp/predicted	pmid:37609252	dataset:bioproject:PRJNA48479	reuse_analysis	yes	HMP1-II metagenomes analyzed
+33	dataset/hmp/predicted	pmid:29917068	dataset:bioproject:PRJNA275349	reuse_methods	yes	HMP samples used to assess a workflow
+34	dataset/hmp/predicted	pmid:34349736	dataset:bioproject:PRJNA48479	reuse_analysis	yes	HMP cohort downloaded from SRA
+35	dataset/hmp/predicted	pmid:29405826	dataset:bioproject:PRJNA28331	reuse_analysis	yes	TBLASTN search of HMP reference genomes
+36	dataset/hmp/predicted	epmc:PMC:PMC9897931	dataset:geo:GSE111889	reuse_analysis	yes	IBDMDB (HMP2) series used for validation
+37	dataset/hubmap/asserted	pmid:39753600	dataset:doi:10.35079/hbm342.fsld.938	reuse_methods		HuBMAP CODEX data used to demonstrate a method
+38	dataset/hubmap/asserted	pmid:39753600	dataset:doi:10.35079/hbm389.pkhl.936	reuse_methods		same paper as #37
+39	dataset/hubmap/asserted	pmid:40925369	dataset:doi:10.35079/hbm398.swkv.256	reuse_methods		HuBMAP CODEX image used to evaluate an annotation method
+40	dataset/hubmap/asserted	pmid:35422041	dataset:doi:10.35079/hbm894.xchw.375	reuse_methods		HuBMAP datasets used to demonstrate an analysis tool
+41	dataset/hubmap/asserted	pmid:40925369	dataset:doi:10.35079/hbm972.wnbg.933	reuse_methods		same paper as #39
+42	dataset/hubmap/predicted	pmid:38562723	dataset:bioproject:PRJNA727430	reuse_analysis	no	HG002 variant calls intersected; HPRC pangenome, not HuBMAP data
+43	dataset/hubmap/predicted	pmid:39927460	dataset:geo:GSE284444	deposit	no	own lung data deposited
+44	dataset/hubmap/predicted	epmc:PMC:PMC11920254	dataset:geo:GSE253355	reuse_analysis	unsure	human bone marrow atlas matrices acquired from GEO; HuBMAP-adjacent lab
+45	dataset/hubmap/predicted	pmid:42037451	dataset:geo:GSE183277	reuse_analysis	yes	kidney atlas reanalyzed; HuBMAP/KPMP kidney atlas
+46	dataset/hubmap/predicted	pmid:42134985	dataset:bioproject:PRJNA701308	reuse_analysis	no	HPRC sequencing data used; not HuBMAP data
+47	dataset/idg/predicted	pmid:30410676	dataset:geo:GSE59151	reuse_background	no	authors' earlier GEO submission cited as prior result
+48	dataset/idg/predicted	epmc:PMC:4826467	dataset:geo:GSE77197	deposit	no	own hair follicle RNA-seq deposited
+49	dataset/idg/predicted	pmid:39314354	dataset:geo:GSE70288	reuse_analysis	no	embryonic skin RNA-seq collected from Hair-GEL
+50	dataset/idg/predicted	pmid:29245920	dataset:geo:GSE13564	reuse_analysis	no	normal brain series used as comparison in a figure
+51	dataset/idg/predicted	pmid:34638586	dataset:geo:GSE13564	reuse_analysis	no	prefrontal cortex microarray used as normal comparison
+52	dataset/kidsfirst/asserted	pmid:39867391	dataset:dbgap:phs001997	reuse_analysis		Kids First cleft cohort listed among sequence data the study used
+53	dataset/kidsfirst/asserted	pmid:34344887	dataset:dbgap:phs002130	deposit		sequencing data generated in this study deposited to dbGaP
+54	dataset/kidsfirst/asserted	pmid:35512711	dataset:dbgap:phs001228	reuse_analysis		samples from the Kids First Ewing sarcoma study
+55	dataset/kidsfirst/asserted	pmid:39005284	dataset:dbgap:phs001420	reuse_analysis		Kids First cleft WGS filtered for variants
+56	dataset/kidsfirst/asserted	pmid:37034635	dataset:dbgap:phs001420	reuse_analysis		Kids First cleft genomes used
+57	dataset/komp2/predicted	pmid:39260368	dataset:geo:GSE131181	reuse_analysis	no	Pitx2 scRNA-seq series listed as used data
+58	dataset/komp2/predicted	pmid:39152459	dataset:geo:GSE186069	reuse_methods	no	embryo atlas used to demonstrate a trajectory method
+59	dataset/komp2/predicted	epmc:PMC:9938793	dataset:geo:GSE69311	reuse_analysis	no	Yap/Taz RNA-seq overlapped with CUT&RUN targets
+60	dataset/komp2/predicted	pmid:37691128	dataset:geo:GSE205355	deposit	no	own arsenic RNA-seq deposited
+61	dataset/komp2/predicted	epmc:PMC:5580402	dataset:geo:GSE101748	unclear	no	bare accession
+62	dataset/lincs/asserted	pmid:40089066	dataset:lincs:LDG-1444	deposit		LINCS center paper describing its own proteomics datasets
+63	dataset/lincs/asserted	pmid:42594868	dataset:lincs:LDG-1188	unclear		reference-list entry only
+64	dataset/lincs/asserted	pmid:34686201	dataset:lincs:LDG-1188	reuse_analysis		L1000 profiles retrieved and analyzed
+65	dataset/lincs/asserted	pmid:40089066	dataset:lincs:LDG-1456	deposit		same paper as #62
+66	dataset/lincs/asserted	pmid:35058449	dataset:lincs:LDG-1444	deposit		processed data available through the LINCS portal
+67	dataset/lincs/predicted	pmid:29084210	dataset:geo:GSE77179	deposit	no	own breast cancer RNA-seq deposited
+68	dataset/lincs/predicted	pmid:39930269	dataset:geo:GSE125215	reuse_analysis	yes	HMS LINCS CDK inhibitor profiles used
+69	dataset/lincs/predicted	pmid:34601390	dataset:geo:GSE53697	reuse_analysis	no	AD brain series in the analyzed-datasets table
+70	dataset/lincs/predicted	epmc:PMC:PMC9985338	dataset:geo:GSE114462	reuse_methods	no	MCF7 clone scRNA-seq used to evaluate a method; not LINCS data
+71	dataset/lincs/predicted	pmid:34429474	dataset:geo:GSE92742	reuse_analysis	yes	L1000 level 5 data downloaded for drug repositioning
+72	dataset/metabolomics/asserted	pmid:38295180	dataset:mw:ST003022	deposit		own metabolomics raw data deposited
+73	dataset/metabolomics/asserted	pmid:38410100	dataset:mw:ST003045	deposit		own data at the Metabolomics Workbench
+74	dataset/metabolomics/asserted	pmid:41441047	dataset:mw:ST000419	reuse_methods		public study used to evaluate a biomarker selection framework
+75	dataset/metabolomics/asserted	pmid:34093436	dataset:mw:PR001121	deposit		own project deposited
+76	dataset/metabolomics/asserted	pmid:37798334	dataset:mw:ST002417	deposit		own NMR data deposited
+77	dataset/metabolomics/predicted	pmid:39363910	dataset:geo:GSE202885	deposit	no	own prostate cancer RNA-seq deposited
+78	dataset/metabolomics/predicted	pmid:33193103	dataset:geo:GSE97084	reuse_analysis	no	exercise RNA-seq downloaded and compared
+79	dataset/metabolomics/predicted	pmid:26571212	dataset:geo:GSE60955	deposit	no	own hESC data deposited
+80	dataset/metabolomics/predicted	epmc:PMC:PMC8855073	dataset:geo:GSE136948	reuse_analysis	no	authors' previously published RNA-seq used
+81	dataset/metabolomics/predicted	pmid:34586841	dataset:geo:GSE99806	reuse_analysis	no	authors' previously reported ChIP-seq reused
+82	dataset/motrpac/predicted	pmid:37178122	dataset:geo:GSE230102	deposit	no	own HMDP exercise RNA-seq; not MoTrPAC data
+83	dataset/motrpac/predicted	pmid:38622407	dataset:geo:GSE138707	reuse_analysis	no	mouse muscle scRNA-seq downloaded for an atlas
+84	dataset/motrpac/predicted	pmid:31249421	dataset:geo:GSE130824	deposit	no	PLIER paper's own data
+85	dataset/motrpac/predicted	pmid:32625117	dataset:geo:GSE140089	deposit	no	own Parkinson exercise RNA-seq; not MoTrPAC data
+86	dataset/motrpac/predicted	pmid:38368460	dataset:geo:GSE140089	reuse_analysis	no	series analyzed for mitochondrial deletions
+87	dataset/none/asserted	epmc:PMC:7299183	dataset:4dn:4DNESO83H9ZI	reuse_analysis		4DN Repli-seq listed among used deposited data
+88	dataset/none/asserted	pmid:40918604	dataset:4dn:4DNESEVQ1V15	reuse_background		4DN Micro-C analyzed for comparison
+89	dataset/none/asserted	pmid:42036683	dataset:4dn:4DNESSV33VOL	reuse_background		4DN Repli-seq used to annotate cells
+90	dataset/none/asserted	pmid:38872220	dataset:4dn:4DNES14CNC1I	unclear		reference-list data citation only
+91	dataset/none/asserted	pmid:39753536	dataset:4dn:4DNESMXBLGKA	reuse_analysis		Hi-C compartments downloaded from the 4DN portal
+92	dataset/scge/predicted	pmid:40021842	dataset:geo:GSE159411	unclear	no	reference-list data citation only
+93	dataset/scge/predicted	pmid:37400614	dataset:geo:GSE228822	deposit	unsure	own base-editing data deposited; genome-editing lab deposit
+94	dataset/scge/predicted	pmid:36209413	dataset:geo:GSE156754	reuse_methods	no	series used to demonstrate a pri-miRNA profiling method
+95	dataset/scge/predicted	epmc:PMC:7275922	dataset:geo:GSE144986	deposit	no	own RNA-seq deposited
+96	dataset/scge/predicted	pmid:38838223	dataset:geo:GSE230848	deposit	no	own scRNA-seq deposited
+97	dataset/sennet/asserted	pmid:42519544	dataset:doi:10.60586/snt223.spfp.359	deposit		own spatial data submitted to the SenNet portal
+98	dataset/sennet/asserted	pmid:42988783	dataset:doi:10.60586/snt224.dnps.747	deposit		own data in the SenNet portal
+99	dataset/sennet/asserted	pmid:40452152	dataset:doi:10.60586/snt559.lltn.426	deposit		own snRNA-seq uploaded to SenNet
+100	dataset/sennet/asserted	pmid:42768111	dataset:doi:10.60586/snt495.dlvb.649	deposit		paper's own dataset cited in references
+101	dataset/sennet/asserted	pmid:42519544	dataset:doi:10.60586/snt347.qggp.668	deposit		same paper as #97
+102	dataset/sennet/predicted	pmid:34916628	dataset:geo:GSE188373	deposit	no	own senescence RNA-seq deposited
+103	dataset/sennet/predicted	pmid:38106149	dataset:geo:GSE172410	reuse_analysis	no	muscle scRNA-seq used in a figure
+104	dataset/sennet/predicted	epmc:PMC:PMC11142628	dataset:geo:GSE225475	reuse_methods	no	psoriasis spatial data used to demonstrate a method
+105	dataset/sennet/predicted	pmid:41663695	dataset:geo:GSE125162	unclear	no	reference-list data citation only
+106	dataset/sennet/predicted	epmc:PMC:PMC10033966	dataset:geo:GSE167186	reuse_analysis	no	sarcopenia series obtained and analyzed
+107	dataset/sparc/asserted	pmid:42693487	dataset:doi:10.26275/0jz3-zrlo	mention_only		SPARC dataset cited in a program overview
+108	dataset/sparc/asserted	pmid:35136100	dataset:doi:10.26275/er7m-gir3	deposit		curated datasets for this study on SPARC
+109	dataset/sparc/asserted	pmid:41671117	dataset:doi:10.26275/5cwo-mkpz	deposit		data collected under SPARC, on the SPARC portal
+110	dataset/sparc/asserted	epmc:PMC:PMC8786854	dataset:doi:10.26275/k0mx-jcth	unclear		reference-list data citation only
+111	dataset/sparc/asserted	pmid:41782809	dataset:doi:10.26275/u5yy-gi6w	deposit		paper's own dataset cited in references
+112	dataset/sparc/predicted	pmid:39171288	dataset:geo:GSE260846	deposit	unsure	own data deposited at GEO; SPARC-funded vagal lab
+113	dataset/sparc/predicted	pmid:39171288	dataset:geo:GSE260847	deposit	unsure	same as #112
+114	dataset/sparc/predicted	pmid:39171288	dataset:geo:GSE260845	deposit	unsure	same as #112
+115	dataset/sparc/predicted	pmid:36255053	dataset:geo:GSE195953	deposit	no	own atrium RNA-seq deposited
+116	dataset/sparc/predicted	pmid:39171288	dataset:geo:GSE260849	deposit	unsure	same as #112
+117	program/4dn/-	pmid:39799122	resource:4dn	reuse_methods		4DN loop calls used to build an ontology framework
+118	program/4dn/-	epmc:PMC:PMC9257000	resource:4dn	mention_only		reference to the 4DN project paper
+119	program/4dn/-	pmid:38218905	resource:4dn	reuse_methods		4DN Hi-C downloaded to develop a TAD method
+120	program/4dn/-	pmid:39891345	resource:4dn	reuse_analysis		4DN Hi-C used for chromatin modeling
+121	program/4dn/-	pmid:31697323	resource:4dn	mention_only		reference to a 4DN standards paper
+122	program/a2cps/-	pmid:41887668	resource:a2cps	deposit		A2CPS consortium paper on A2CPS candidate proteins
+123	program/a2cps/-	epmc:PMC:7669546	resource:a2cps	mention_only		program named as context
+124	program/a2cps/-	pmid:39909553	resource:a2cps	mention_only		review naming the program
+125	program/a2cps/-	epmc:PMC:8904272	resource:a2cps	mention_only		program named as context
+126	program/a2cps/-	epmc:PMC:10524350	resource:a2cps	mention_only		program named as ongoing study
+127	program/b2ai_voice/-	epmc:PMC:PMC13049965	resource:b2ai_voice	mention_only		Bridge2AI-Voice listed in a corpus comparison table
+128	program/b2ai_voice/-	pmid:39484409	resource:b2ai_voice	mention_only		dataset citation in a criteria paper
+129	program/b2ai_voice/-	pmid:40212896	resource:b2ai_voice	mention_only		symposium summary by the consortium
+130	program/b2ai_voice/-	epmc:PMC:PMC13033691	resource:b2ai_voice	mention_only		symposium summary describing the dataset
+131	program/b2ai_voice/-	pmid:40510414	resource:b2ai_voice	mention_only		consortium membership
+132	program/bridge2ai/-	pmid:37698583	resource:bridge2ai	mention_only		program named as context
+133	program/bridge2ai/-	pmid:35002802	resource:bridge2ai	mention_only		program named as context
+134	program/bridge2ai/-	pmid:39361314	resource:bridge2ai	mention_only		AI-READI project described in a report
+135	program/bridge2ai/-	pmid:38899025	resource:bridge2ai	mention_only		program named as context
+136	program/bridge2ai/-	pmid:42078352	resource:bridge2ai	mention_only		reference only
+137	program/cm4ai/-	pmid:38826258	resource:cm4ai	deposit		CM4AI's own data paper
+138	program/cm4ai/-	pmid:41959450	resource:cm4ai	reuse_methods		CM4AI images used to build and test a generative model
+139	program/cm4ai/-	pmid:39763764	resource:cm4ai	mention_only		framework paper describing CM4AI release packaging
+140	program/cm4ai/-	pmid:38190108	resource:cm4ai	mention_only		CM4AI described in a review
+141	program/cm4ai/-	pmid:41993383	resource:cm4ai	mention_only		CM4AI named in the CFDE paper
+142	program/exrna/-	pmid:38475968	resource:exrna	mention_only		reference to an ERCC paper
+143	program/exrna/-	pmid:33313175	resource:exrna	mention_only		reference to an exRNA Atlas paper
+144	program/exrna/-	pmid:38063210	resource:exrna	mention_only		exRNA Atlas named as a repository
+145	program/exrna/-	pmid:33175131	resource:exrna	reuse_methods		ERCC samples downloaded to build a database
+146	program/exrna/-	epmc:PMC:PMC10192583	resource:exrna	mention_only		review naming the exRNA Atlas
+147	program/glygen/-	pmid:40263584	resource:glygen	reuse_background		GlyGen used for composition lookup
+148	program/glygen/-	pmid:36232415	resource:glygen	mention_only		reference only
+149	program/glygen/-	pmid:41786713	resource:glygen	reuse_background		GlyGen glycan identifier used for interpretation
+150	program/glygen/-	pmid:39402214	resource:glygen	reuse_methods		GlyGen data sourced into a resource
+151	program/glygen/-	pmid:34279596	resource:glygen	deposit		catalog contributed to GlyGen
+152	program/gtex/-	pmid:36583248	resource:gtex	reuse_analysis		GTEx normal tissue expression downloaded and analyzed
+153	program/gtex/-	pmid:40526231	resource:gtex	reuse_background		TCGA+GTEx comparison through GEPIA
+154	program/gtex/-	pmid:30530896	resource:gtex	reuse_background		GTEx eQTL lookup
+155	program/gtex/-	pmid:38507502	resource:gtex	mention_only		GTEx threshold procedure borrowed, no data
+156	program/gtex/-	pmid:28656268	resource:gtex	reuse_analysis		GTEx v6p expression retrieved and analyzed
+157	program/hmp/-	pmid:39998226	resource:hmp	mention_only		reference only
+158	program/hmp/-	epmc:PMC:PMC9929952	resource:hmp	mention_only		reference only
+159	program/hmp/-	pmid:36443458	resource:hmp	mention_only		reference only
+160	program/hmp/-	pmid:24951561	resource:hmp	mention_only		HMP comparative genomics cited as background
+161	program/hmp/-	pmid:41044088	resource:hmp	mention_only		strain identified by its HMP genome accession
+162	program/hubmap/-	pmid:34937051	resource:hubmap	reuse_background		Azimuth reference used to validate annotation
+163	program/hubmap/-	pmid:40738209	resource:hubmap	reuse_methods		HuBMAP IMC images used to evaluate a segmentation pipeline
+164	program/hubmap/-	pmid:39234544	resource:hubmap	reuse_background		genes mapped to HuBMAP ASCT+B for interpretation
+165	program/hubmap/-	pmid:35422106	resource:hubmap	reuse_methods		HuBMAP CODEX data used to develop marker selection
+166	program/hubmap/-	pmid:37706202	resource:hubmap	mention_only		program named as a resource in a review
+167	program/idg/-	epmc:PMC:PMC10607504	resource:idg	reuse_background		IDG gene list used as an external comparison
+168	program/idg/-	pmid:38728235	resource:idg	reuse_background		target development levels looked up
+169	program/idg/-	pmid:40130819	resource:idg	reuse_background		Pharos used to prioritize targets
+170	program/idg/-	pmid:40380914	resource:idg	mention_only		Pharos statistic cited
+171	program/idg/-	pmid:38977662	resource:idg	mention_only		reference only
+172	program/kidsfirst/-	pmid:39825754	resource:kidsfirst	reuse_analysis		Kids First neuroblastoma RNA-seq accessed and analyzed
+173	program/kidsfirst/-	epmc:PMC:7956061	resource:kidsfirst	reuse_analysis		CBTTC RNA-seq from the Kids First PedcBioPortal analyzed
+174	program/kidsfirst/-	pmid:33631116	resource:kidsfirst	reuse_background		expression values looked up in PedcBioPortal for a non-Kids First study
+175	program/kidsfirst/-	pmid:34788622	resource:kidsfirst	reuse_analysis		CBTTC genomic data from the Kids First portal used
+176	program/kidsfirst/-	epmc:PMC:PMC11171256	resource:kidsfirst	mention_only		Kids First DRC listed as a resource in a review
+177	program/komp2/-	pmid:22546564	resource:komp2	reuse_analysis		KOMP gene set intersected with expression data
+178	program/komp2/-	pmid:36897941	resource:komp2	reuse_analysis		KOMP allele mice used (resource use)
+179	program/komp2/-	pmid:33154196	resource:komp2	reuse_analysis		KOMP allele mice used (resource use)
+180	program/komp2/-	epmc:PMC:5374026	resource:komp2	reuse_analysis		KOMP allele ES cells used (resource use)
+181	program/komp2/-	epmc:PMC:4825329	resource:komp2	reuse_analysis		IKMC/EUCOMM strain called KOMP used (resource use)
+182	program/lincs/-	pmid:33088175	resource:lincs	mention_only		reference only
+183	program/lincs/-	epmc:PMC:PMC9519989	resource:lincs	mention_only		reference only
+184	program/lincs/-	pmid:31998649	resource:lincs	mention_only		reference only
+185	program/lincs/-	pmid:34429474	resource:lincs	reuse_analysis		L1000 signatures compared for drug repositioning
+186	program/lincs/-	pmid:34204886	resource:lincs	mention_only		L1000 named among consortia resources
+187	program/metabolomics/-	pmid:34362888	resource:metabolomics	deposit		own bile acid data deposited
+188	program/metabolomics/-	pmid:38657407	resource:metabolomics	deposit		own untargeted data deposited
+189	program/metabolomics/-	epmc:PMC:10593428	resource:metabolomics	deposit		own MS data deposited
+190	program/metabolomics/-	epmc:PMC:PMC9677660	resource:metabolomics	deposit		own metabolite data uploaded
+191	program/metabolomics/-	epmc:PMC:10277029	resource:metabolomics	mention_only		repository named as context
+192	program/motrpac/-	pmid:38690930	resource:motrpac	mention_only		reference only
+193	program/motrpac/-	pmid:38358958	resource:motrpac	mention_only		program named in a review
+194	program/motrpac/-	pmid:41993383	resource:motrpac	mention_only		CFDE paper naming MoTrPAC
+195	program/motrpac/-	pmid:38984994	resource:motrpac	deposit		MoTrPAC's own data paper
+196	program/motrpac/-	epmc:PMC:PMC10958787	resource:motrpac	mention_only		program named as context
+197	program/scge/-	pmid:39366385	resource:scge	mention_only		reference only
+198	program/scge/-	epmc:PMC:PMC13148913	resource:scge	deposit		reporter model developed as part of the SCGE consortium
+199	program/scge/-	epmc:PMC:7955645	resource:scge	mention_only		program named as context
+200	program/scge/-	epmc:PMC:10477338	resource:scge	mention_only		program named as context
+201	program/scge/-	pmid:31501771	resource:scge	mention_only		program named as context
+202	program/sennet/-	pmid:38660674	resource:sennet	mention_only		program described in a review
+203	program/sennet/-	pmid:39070623	resource:sennet	mention_only		program named as context
+204	program/sennet/-	pmid:41929337	resource:sennet	reuse_background		SenNet resources searched for candidate proteins
+205	program/sennet/-	pmid:42138465	resource:sennet	mention_only		reference only
+206	program/sennet/-	pmid:37078230	resource:sennet	mention_only		funding acknowledgment only
+207	program/smaht/-	pmid:41844614	resource:smaht	mention_only		program named as context
+208	program/smaht/-	pmid:38895457	resource:smaht	mention_only		program named as context
+209	program/smaht/-	pmid:27861485	resource:smaht	mention_only		other meaning: Small Amplitude Helical Technology, not the program
+210	program/smaht/-	pmid:41993383	resource:smaht	mention_only		CFDE paper naming SMaHT
+211	program/smaht/-	epmc:PMC:PMC12450258	resource:smaht	mention_only		program named as future data source
+212	program/sparc/-	epmc:PMC:6049833	resource:sparc	mention_only		program named as context
+213	program/sparc/-	epmc:PMC:8186669	resource:sparc	mention_only		program named as context
+214	program/sparc/-	pmid:33665562	resource:sparc	mention_only		program named as context
+215	program/sparc/-	pmid:40667173	resource:sparc	deposit		datasets from this study to be on the SPARC portal
+216	program/sparc/-	pmid:31626659	resource:sparc	deposit		own data on the SPARC portal

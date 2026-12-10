@@ -149,7 +149,7 @@ transaction (spec descriptions become column comments) and recreates the
 | affiliated | person → org | `paper`, `country` (one edge per paper; `ncbi:dbgap` rows: the requester's institution, `paper` null) |
 | pi_of | person → grant | `nih_profile_id` |
 | held_by | grant → org | `country` |
-| mentions | paper → dataset | `relation` (deposit \| reuse \| mixed \| reference \| unclear), `sections`; also 4DN's own links (`dcc_api:4dn`: `produced_in_pub` = deposit, other `publications_of_set` = reuse); the deposit paper a Metabolomics Workbench or SPARC record names (`dcc_api:metabolomics`, `dcc_api:sparc`, relation `deposit`); the PMC full-text scan (`cdsci:pmc_fulltext`, `regex-v1`, [#135](#pmc-full-text-mentions-135)) |
+| mentions | paper → dataset | `relation` (deposit \| reuse \| mixed \| reference \| unclear), `sections`; also 4DN's own links (`dcc_api:4dn`: `produced_in_pub` = deposit, other `publications_of_set` = reuse); the deposit paper a Metabolomics Workbench or SPARC record names (`dcc_api:metabolomics`, `dcc_api:sparc`, relation `deposit`); the PMC full-text scan (`cdsci:pmc_fulltext`, `regex-v1`, [#135](#pmc-full-text-mentions-135)); the [reuse classifier](#reuse-classifier-136) (`cfde-atlas:reuse_classifier`, `clef-flash-v1`: `use_type`, `relation`, `attribution_probability` and probabilities) |
 | hosted_by | dataset → resource | — |
 | dataset_funded_by | dataset → grant | asserted by C2M2 / the 4DN API / exRNA / Metabolomics Workbench funding statements, or derived from deposit papers (see [Edge provenance](#edge-provenance)) |
 | same_as | name-keyed person → ORCID-keyed person | `n_orcids` (see [People](#people)) |
@@ -158,7 +158,7 @@ transaction (spec descriptions become column comments) and recreates the
 | created | person → dataset | HuBMAP / SenNet contributors, DataCite creators, exRNA PIs ([DCC deposit records](#dcc-deposit-records-118)), SPARC contributors |
 | derived_from | dataset → dataset | HuBMAP / SenNet processing provenance (`evidence.creation_action`); SPARC `IsDerivedFrom` |
 | uses | paper → resource | `consortium`; a program's curated publication list includes the paper ([#116](#portal-curated-publication-lists-116)) |
-| mentions_resource | paper → resource (program) | `sections`, `names`; the paper's PMC full text names the program ([#135](#pmc-full-text-mentions-135)) |
+| mentions_resource | paper → resource (program) | `sections`, `names`; the paper's PMC full text names the program ([#135](#pmc-full-text-mentions-135)); the [reuse classifier](#reuse-classifier-136)'s `use_type` / `relation` per pair |
 | requested_access | person → dataset (dbGaP study) | `project_title`, `approval_date`, `request_status`, `organization`, `dbgap_version`; one row per published request ([dbGaP requesters](#dbgap-approved-requesters-115)) |
 | software_funded_by | software → grant | a repo topic equals the core project number (`github`, method `topic`) ([#131](#github-repositories-131)) |
 | software_attributed_to | software → resource (program, center) | the DCC lists the repo as a CFDE Workbench code asset (`cfde:drc`), or derived: the repo's grant is a program or center grant (`program_grant-v1`) |
@@ -574,6 +574,23 @@ archived and untagged on purpose), SenNet 10, TC 10);
 programs). None of the 521 `cfde_data_producer` grants outside the program registry and the
 CFDE awards is a topic on any repo. Not done: program-name topics (`hubmap`, `4dn`, `cfde`)
 as a weaker prediction route, and paper → software mentions (GitHub URLs in full text).
+
+## Reuse classifier (#136)
+
+`flows.reuse_classifier` asks Cloudflare Clef Flash (a System One decision model, through AI
+Gateway) two typed questions per (paper, dataset) and (paper, program) pair with mention text:
+the use type (deposit, reuse_analysis, reuse_methods, reuse_background, mention_only, unclear)
+and, for datasets linked to a program through a repository route, whether the dataset is the
+program's own data. It reads the previous build's `mentions` / `mentions_resource` edges and the
+internal text behind them (the staged full-text slice, `raw.dataset_mentions`), and stages
+`reuse_classifier/predictions.ndjson.gz` (labels, probabilities, `input_sha`; no text). The
+build (`shared/55_reuse_classifier.sql`, optional) adds one row per pair to `mentions` and
+`mentions_resource`: `cfde-atlas:reuse_classifier`, `prediction` / `computational_model`,
+method `clef-flash-v1`, with `use_type`, `use_type_probability`, `relation` (the coarse class
+when its summed probability is >= 0.6, else `unclear`), `relation_probability` and
+`attribution_probability`. Rubric, evaluation (coarse accuracy 0.90, 0.98 above the
+threshold, on 217 hand-labeled pairs), failure modes and cost ($1.38 per full run):
+[docs/reuse/classifier.md](reuse/classifier.md).
 
 ## Size (2026-12-08)
 

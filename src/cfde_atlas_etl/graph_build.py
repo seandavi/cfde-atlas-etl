@@ -54,6 +54,7 @@ SCHEMA = "cfde_graph.linkml.yaml"
 TYPES: dict[str, str] = {
     "string": "VARCHAR",
     "integer": "INTEGER",
+    "float": "DOUBLE",
     "boolean": "BOOLEAN",
     "date": "DATE",
     "datetime": "TIMESTAMP WITH TIME ZONE",
