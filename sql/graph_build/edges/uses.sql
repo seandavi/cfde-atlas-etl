@@ -1,4 +1,4 @@
-SELECT paper_id AS src, 'resource:' || resource AS dst, consortium,
+SELECT paper_id AS src, 'resource:' || resource AS dst, consortium, komp_allele,
        primary_knowledge_source, knowledge_level, agent_type, method,
        fetched_at AS as_of, evidence, NULL::VARCHAR[] AS derived_from
 FROM portal_uses

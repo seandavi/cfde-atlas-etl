@@ -60,7 +60,8 @@ CREATE OR REPLACE TABLE requested_access AS
     FROM '{d}/edges/requested_access.parquet';
 -- One row per list: lists disagree on consortium (null when a list doesn't say).
 CREATE OR REPLACE TABLE uses AS
-    SELECT DISTINCT src, dst, primary_knowledge_source, consortium FROM '{d}/edges/uses.parquet';
+    SELECT DISTINCT src, dst, primary_knowledge_source, consortium, komp_allele
+    FROM '{d}/edges/uses.parquet';
 -- Every edge row with its provenance (not deduped), for route comparisons.
 CREATE OR REPLACE TABLE edge_routes AS
     SELECT regexp_extract(filename, '([^/]+)\.parquet$', 1) AS kind, edge_id, src, dst,

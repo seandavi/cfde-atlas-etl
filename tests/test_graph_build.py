@@ -203,6 +203,18 @@ def test_staged_placeholder_reads_latest_run(tmp_path: Path, monkeypatch) -> Non
     assert gb.staged_runs(tmp_path / "sql") == {"demo": str(run.path)}
 
 
+def test_optional_staged_placeholder_without_run(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    people = (
+        "CREATE OR REPLACE TEMP TABLE people AS SELECT * FROM (VALUES ('a', 1)) t(k, n) "
+        "UNION ALL SELECT * FROM read_json('{{staged?:nope}}/people.ndjson.gz', "
+        "format = 'newline_delimited', columns = {k: 'VARCHAR', n: 'INTEGER'});"
+    )
+    out, r = build(tmp_path, **{"shared/10_people.sql": people})
+    assert gb.counts(out, r["spec"])["nodes"]["person"] == 1
+    assert gb.staged_runs(tmp_path / "sql") == {"nope": "missing (optional)"}
+
+
 def test_core_project_from_c2m2_project_fields() -> None:
     # 4DN puts the award in the project name, SPARC in the local id; others name none.
     con = duckdb.connect()

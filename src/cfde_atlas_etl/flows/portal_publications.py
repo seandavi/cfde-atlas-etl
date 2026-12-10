@@ -8,8 +8,11 @@ Programs curate "papers using our data". Each list is staged on its own
 
 Sources (docs/graph-research/portal-apis.md):
 
-- impc: IMPC/KOMP2 publications API, `status = reviewed` papers only (false positives
-  and pending dropped); `consortiumPaper` -> consortium. -> resource:impc
+- impc: IMPC publications API, `status = reviewed` papers only (false positives and
+  pending dropped); `consortiumPaper` -> consortium. -> resource:komp2 (KOMP2 is the
+  Common Fund partner; its portal is IMPC's). komp_allele: the paper used a KOMP-made
+  allele (symbol contains "(KOMP)"), the strict KOMP2 subset. The API has no production
+  or phenotyping center fields, so there is no center test.
 - lincs: LINCS publications API; `centerPub` -> consortium. -> resource:lincs
 - cfde_workbench: records embedded in cfde.cloud/info/publications, one row per DCC tag
   (records without a DCC tag, e.g. R03-only, are kept in records but give no row).
@@ -165,6 +168,7 @@ def _row(
         "pub_year": int(year) if str(year or "").isdigit() else None,
         "resource": resource,
         "consortium": kw.pop("consortium", None),
+        "komp_allele": kw.pop("komp_allele", None),
         "primary_knowledge_source": f"dcc_api:{program}",
         "knowledge_level": kw.pop("knowledge_level", "knowledge_assertion"),
         "agent_type": kw.pop("agent_type", "manual_agent"),
@@ -208,10 +212,14 @@ def impc_uses(records: list[dict[str, Any]], by_doi: dict[str, Any]) -> list[dic
             "datasource": p.get("datasource"),
             "alleles": sorted({a["acc"] for a in alleles if a.get("acc")}),
             "projects": sorted({a["project"] for a in alleles if a.get("project")}),
+            "komp_alleles": sorted(
+                a["alleleSymbol"] for a in alleles if "(KOMP)" in (a.get("alleleSymbol") or "")
+            ),
         }
         rows.append(
-            _row("impc", "impc", pid, p.get("title"), p.get("pubYear"),
-                 consortium=p.get("consortiumPaper"), evidence=ev)
+            _row("impc", "komp2", pid, p.get("title"), p.get("pubYear"),
+                 consortium=p.get("consortiumPaper"), komp_allele=bool(ev["komp_alleles"]),
+                 evidence=ev)
         )  # fmt: skip
     return rows
 
@@ -398,7 +406,8 @@ async def stage_program(client: httpx.AsyncClient, program: str) -> dict[str, in
 
 @flow("portal-publications")
 async def portal_publications(programs: list[str] | None = None) -> dict[str, int]:
-    """Stage each program's list; one failing program doesn't stop the others."""
+    """Stage each program's list. A failing program (IMPC's API is often down) is logged
+    and keeps its previous run; the flow fails only when every program does."""
     counts: dict[str, int] = {}
     failed: list[str] = []
     async with httpx.AsyncClient(timeout=300.0, follow_redirects=True) as client:
@@ -407,10 +416,11 @@ async def portal_publications(programs: list[str] | None = None) -> dict[str, in
                 c = await stage_program(client, program)
                 counts.update({f"{program}_{k}": v for k, v in c.items()})
             except Exception:
-                logger.exception("portal publications: %s failed", program)
+                logger.exception("portal publications: %s failed, previous run kept", program)
                 failed.append(program)
-    if failed:
-        raise RuntimeError(f"portal publications failed for {failed} (others staged)")
+                counts[f"{program}_failed"] = 1
+    if failed and len(failed) == len(programs or PROGRAMS):
+        raise RuntimeError(f"portal publications failed for {failed}")
     return counts
 
 

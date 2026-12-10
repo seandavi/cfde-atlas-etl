@@ -232,6 +232,11 @@ slots:
       True when the list marks the paper as the program's own (IMPC consortiumPaper,
       LINCS centerPub), false when it marks it as outside; null when the list doesn't say
       (CFDE Workbench, HuBMAP, Kids First).
+  komp_allele:
+    range: boolean
+    description: >-
+      IMPC list only: true when the paper used at least one KOMP-made allele (allele
+      symbol contains "(KOMP)"), the strict KOMP2 subset; null for other lists.
 
 classes:
   Node:
@@ -543,13 +548,14 @@ classes:
     description: >-
       A program's curated "publications using our data" list includes the paper
       (primary_knowledge_source dcc_api:<program>: impc, lincs, cfde_workbench, hubmap,
-      kidsfirst). knowledge_assertion / manual_agent when the list gives a PMID or DOI;
+      kidsfirst). IMPC's reviewed papers go to resource:komp2 (all of them: loose;
+      komp_allele: strict). knowledge_assertion / manual_agent when the list gives a PMID or DOI;
       Kids First lists titles only, so its rows are prediction / automated_agent with
       method epmc_title_exact-v1. Evidence holds the list's own fields (IMPC alleles and
       projects, LINCS activity flags, Workbench DCC/landmark/R03s, HuBMAP ids, the Kids
       First post and matched title).
     related_mappings: [cito:usesDataFrom]
-    slots: [consortium]
+    slots: [consortium, komp_allele]
     slot_usage:
       src: {range: Paper}
       dst: {range: Resource}

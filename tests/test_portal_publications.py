@@ -57,3 +57,18 @@ def test_lincs_rows_doi_fallback_and_consortium() -> None:
     ]
     assert rows[0]["evidence"]["flags"] == ["dataAnalysis"]
     assert rows[0]["primary_knowledge_source"] == "dcc_api:lincs"
+
+
+def test_impc_rows_reviewed_only_to_komp2_with_komp_allele() -> None:
+    recs = [
+        {"pmid": "1", "status": "reviewed", "consortiumPaper": False,
+         "alleles": [{"acc": "MGI:1", "alleleSymbol": "Crlf3<tm1a(KOMP)Wtsi>", "project": "KOMP"}]},
+        {"pmid": "2", "status": "reviewed", "consortiumPaper": True,
+         "alleles": [{"acc": "MGI:2", "alleleSymbol": "Abc<tm1a(EUCOMM)Wtsi>", "project": "EUCOMM"}]},
+        {"pmid": "3", "status": "falsePositive", "alleles": []},
+    ]  # fmt: skip
+    rows = pp.impc_uses(recs, {})
+    assert [(r["paper_id"], r["resource"], r["komp_allele"], r["consortium"]) for r in rows] == [
+        ("pmid:1", "komp2", True, False),
+        ("pmid:2", "komp2", False, True),
+    ]
