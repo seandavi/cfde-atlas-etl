@@ -37,6 +37,7 @@ from cfde_atlas_etl.flows.dataset_mentions import dataset_mentions
 from cfde_atlas_etl.flows.drc import load_drc
 from cfde_atlas_etl.flows.ga import load_ga
 from cfde_atlas_etl.flows.github import load_github
+from cfde_atlas_etl.flows.graph_files import graph_files
 from cfde_atlas_etl.flows.journals import load_journals
 from cfde_atlas_etl.flows.opportunities import load_opportunities
 from cfde_atlas_etl.flows.projects import load_projects
@@ -146,6 +147,9 @@ async def load_all() -> dict[str, Any]:
     results[name] = ror
     name, gr = await _safe("graph", refresh_graph)
     results[name] = gr
+    # The same graph as parquet files (GRAPH_OUT_DIR), then typed graph.n_* / graph.e_* tables.
+    name, gf = await _safe("graph_files", graph_files)
+    results[name] = gf
 
     # Inventory + README regen always run last so they reflect whatever did land.
     name, inv = await _safe("data_inventory", refresh_inventory)

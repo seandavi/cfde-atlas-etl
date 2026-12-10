@@ -22,6 +22,7 @@ dependencies = [
     "mcp[cli]>=2.3,<3",
     "psycopg-pool>=3.2",
     "loguru>=0.7",
+    "duckdb>=1.3,<1.4",  # duckpgq community builds lag DuckDB; 1.4.x has none, 2.x parser hook broken
 ]
 
 [project.optional-dependencies]
@@ -33,10 +34,6 @@ dev = [
     "pyrefly>=0.16",
     "pre-commit>=3.7",
     "types-pyyaml>=6.0",
-    "duckdb>=1.3,<1.4",  # duckpgq community builds lag DuckDB; 1.4.x has none, 2.x parser hook broken
-]
-graph = [
-    "duckdb>=1.3,<1.4",  # duckpgq community builds lag DuckDB; 1.4.x has none, 2.x parser hook broken
 ]
 
 [build-system]

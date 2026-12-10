@@ -1,0 +1,23 @@
+WITH src AS (
+    SELECT 'pmid:' || pmid AS node_id, title, year AS pub_year, TRUE AS cfde_awardee,
+           'reporter' AS source, data_refreshed_at AS as_of
+    FROM pg.analytics.publications
+    UNION ALL
+    SELECT 'pmid:' || pmid, source ->> 'title', (source ->> 'year')::INT, FALSE, 'icite_citing',
+           fetched_at
+    FROM pg.raw.icite_citing_pubs
+    UNION ALL
+    SELECT epmc_paper_id(pmid, source, epmc_id), title, pub_year, FALSE, 'epmc', fetched_at
+    FROM pg.raw.epmc_papers
+    UNION ALL
+    SELECT 'pmid:' || pmid, title, pub_year, FALSE, 'pubsearch', NULL
+    FROM pg.analytics.pubsearch_current WHERE pmid IS NOT NULL
+)
+SELECT node_id,
+       first(title ORDER BY title IS NULL, title) AS label,
+       max(pub_year) AS pub_year,
+       bool_or(cfde_awardee) AS cfde_awardee,
+       list_sort(list_distinct(list(source))) AS source,
+       max(as_of) AS as_of
+FROM src
+GROUP BY node_id

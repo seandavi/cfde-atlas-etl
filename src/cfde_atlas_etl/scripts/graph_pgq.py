@@ -1,67 +1,54 @@
-"""DuckPGQ over the Postgres graph schema (#88).
+"""DuckPGQ over the graph files (#88).
 
-Copies graph.nodes / graph.edges from Postgres into DuckDB (one table per node
-and edge kind, with the props the queries need as typed columns), declares a
-SQL/PGQ property graph over them, and runs the .sql files under sql/graph/.
+Loads the parquet graph build (cfde_atlas_etl.graph_build; default
+<GRAPH_OUT_DIR>/latest) into DuckDB, one table per node and edge kind with edges
+deduped across sources, declares a SQL/PGQ property graph over them, and runs the
+.sql files under sql/graph/.
 
-    uv run --extra graph python -m cfde_atlas_etl.scripts.graph_pgq            # run all queries
-    uv run --extra graph python -m cfde_atlas_etl.scripts.graph_pgq --shell   # drop into a REPL
-    uv run --extra graph python -m cfde_atlas_etl.scripts.graph_pgq --db graph.duckdb
-
-Nothing is written to Postgres; it is attached read-only.
+    uv run python -m cfde_atlas_etl.scripts.graph_pgq            # run all queries
+    uv run python -m cfde_atlas_etl.scripts.graph_pgq --shell   # drop into a REPL
+    uv run python -m cfde_atlas_etl.scripts.graph_pgq --db graph.duckdb
 """
 
 from __future__ import annotations
 
 import argparse
 import code
-import os
 import re
 from pathlib import Path
 
 import duckdb
 
+from cfde_atlas_etl.graph_build import out_root
+
 QUERY_DIR = Path(__file__).resolve().parents[3] / "sql" / "graph"
 
+# Edge files keep one row per source; the property graph wants one row per link.
 LOAD_SQL = """
 CREATE OR REPLACE TABLE paper AS
-    SELECT node_id, label AS title, (props->>'pub_year')::INT AS pub_year,
-           COALESCE((props->>'cfde_awardee')::BOOLEAN, FALSE) AS cfde_awardee
-    FROM pg.graph.nodes WHERE kind = 'paper';
+    SELECT node_id, label AS title, pub_year, cfde_awardee FROM '{d}/nodes/paper.parquet';
 CREATE OR REPLACE TABLE grant_ AS
-    SELECT node_id, label AS title, COALESCE((props->>'cfde')::BOOLEAN, FALSE) AS cfde,
-           props->>'activity_code' AS activity_code, props->>'organization' AS organization
-    FROM pg.graph.nodes WHERE kind = 'grant';
+    SELECT node_id, label AS title, cfde, activity_code, organization
+    FROM '{d}/nodes/grant.parquet';
 CREATE OR REPLACE TABLE dataset AS
-    SELECT node_id, label, props->>'resource' AS resource,
-           COALESCE((props->>'in_c2m2')::BOOLEAN, FALSE) AS in_c2m2
-    FROM pg.graph.nodes WHERE kind = 'dataset';
-CREATE OR REPLACE TABLE resource AS
-    SELECT node_id, label FROM pg.graph.nodes WHERE kind = 'resource';
-CREATE OR REPLACE TABLE person AS
-    SELECT node_id, label FROM pg.graph.nodes WHERE kind = 'person';
-CREATE OR REPLACE TABLE org AS
-    SELECT node_id, label FROM pg.graph.nodes WHERE kind = 'org';
+    SELECT node_id, label, resource, in_c2m2 FROM '{d}/nodes/dataset.parquet';
+CREATE OR REPLACE TABLE resource AS SELECT node_id, label FROM '{d}/nodes/resource.parquet';
+CREATE OR REPLACE TABLE person AS SELECT node_id, label FROM '{d}/nodes/person.parquet';
+CREATE OR REPLACE TABLE org AS SELECT node_id, label FROM '{d}/nodes/org.parquet';
 
-CREATE OR REPLACE TABLE cites AS
-    SELECT src, dst FROM pg.graph.edges WHERE kind = 'cites';
-CREATE OR REPLACE TABLE funded_by AS
-    SELECT src, dst FROM pg.graph.edges WHERE kind = 'funded_by';
+CREATE OR REPLACE TABLE cites AS SELECT DISTINCT src, dst FROM '{d}/edges/cites.parquet';
+CREATE OR REPLACE TABLE funded_by AS SELECT DISTINCT src, dst FROM '{d}/edges/funded_by.parquet';
 CREATE OR REPLACE TABLE authored AS
-    SELECT src, dst, (props->>'position')::INT AS position,
-           COALESCE((props->>'last')::BOOLEAN, FALSE) AS is_last
-    FROM pg.graph.edges WHERE kind = 'authored';
+    SELECT src, dst, min(position) AS position, bool_or(is_last) AS is_last
+    FROM '{d}/edges/authored.parquet' GROUP BY src, dst;
 CREATE OR REPLACE TABLE affiliated AS
-    SELECT src, dst, props->>'paper' AS paper, props->>'country' AS country
-    FROM pg.graph.edges WHERE kind = 'affiliated';
-CREATE OR REPLACE TABLE pi_of AS
-    SELECT src, dst FROM pg.graph.edges WHERE kind = 'pi_of';
+    SELECT DISTINCT src, dst, paper, country FROM '{d}/edges/affiliated.parquet';
+CREATE OR REPLACE TABLE pi_of AS SELECT DISTINCT src, dst FROM '{d}/edges/pi_of.parquet';
 CREATE OR REPLACE TABLE held_by AS
-    SELECT src, dst, props->>'country' AS country FROM pg.graph.edges WHERE kind = 'held_by';
+    SELECT DISTINCT src, dst, country FROM '{d}/edges/held_by.parquet';
 CREATE OR REPLACE TABLE mentions AS
-    SELECT src, dst, props->>'relation' AS relation FROM pg.graph.edges WHERE kind = 'mentions';
-CREATE OR REPLACE TABLE hosted_by AS
-    SELECT src, dst FROM pg.graph.edges WHERE kind = 'hosted_by';
+    SELECT DISTINCT src, dst, relation FROM '{d}/edges/mentions.parquet';
+CREATE OR REPLACE TABLE hosted_by AS SELECT DISTINCT src, dst FROM '{d}/edges/hosted_by.parquet';
 """
 
 GRAPH_SQL = """
@@ -90,13 +77,11 @@ EDGE TABLES (
 """
 
 
-def connect(db: str = ":memory:", database_url: str | None = None) -> duckdb.DuckDBPyConnection:
-    url = database_url or os.environ["DATABASE_URL"]
+def connect(db: str = ":memory:", build: Path | None = None) -> duckdb.DuckDBPyConnection:
+    build = (build or out_root() / "latest").resolve()
     con = duckdb.connect(db)
-    con.sql("INSTALL postgres; LOAD postgres; INSTALL duckpgq FROM community; LOAD duckpgq;")
-    con.execute(f"ATTACH '{url}' AS pg (TYPE postgres, READ_ONLY)")
-    con.sql(LOAD_SQL)
-    con.sql("DETACH pg")
+    con.sql("INSTALL duckpgq FROM community; LOAD duckpgq;")
+    con.sql(LOAD_SQL.format(d=build))
     con.sql(GRAPH_SQL)
     return con
 
@@ -120,10 +105,11 @@ def run_queries(con: duckdb.DuckDBPyConnection, names: list[str] | None = None) 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--db", default=":memory:", help="DuckDB file to build (default in-memory)")
+    p.add_argument("--build", type=Path, help="graph build dir (default <GRAPH_OUT_DIR>/latest)")
     p.add_argument("--query", action="append", help="Run only these sql/graph/<name>.sql")
     p.add_argument("--shell", action="store_true", help="Open a Python REPL with `con`")
     a = p.parse_args()
-    con = connect(a.db)
+    con = connect(a.db, a.build)
     if a.shell:
         code.interact(local={"con": con}, banner="DuckPGQ graph `cfde` loaded; try con.sql(...)")
     else:
