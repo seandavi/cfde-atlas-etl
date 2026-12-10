@@ -42,7 +42,9 @@ EXRNA = [{"AnalysisID": "EXR-X1-AN", "StudyID": "EXR-X-ST", "PI": "Louise C. Lau
 
 
 @pytest.fixture
-def con(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> duckdb.DuckDBPyConnection:
+def con(
+    tmp_path: Path, deposit_runs: Path, monkeypatch: pytest.MonkeyPatch
+) -> duckdb.DuckDBPyConnection:
     for source, name, rows in [
         ("hubmap_entities", "entities", HUBMAP),
         ("sennet_entities", "entities", SENNET),
@@ -54,9 +56,11 @@ def con(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> duckdb.DuckDBPyConne
         (run.parent / "latest").symlink_to(run.name)
         with gzip.open(run / f"{name}.ndjson.gz", "wt") as f:
             f.writelines(json.dumps({**r, "fetched_at": AT}) + "\n" for r in rows)
+    # deposit_runs: created / derived_from also read #98 / #99 rows
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     c = duckdb.connect()
     c.execute(gb._sql(gb.SQL_DIR / "_macros.sql"))
+    c.execute(gb._sql(gb.SQL_DIR / "shared" / "50_deposit_records.sql"))
     # repo_ns_of() lives with the repository datasets (#114); take just the macros
     repo = (gb.SQL_DIR / "shared" / "50_repo_datasets.sql").read_text()
     c.execute(";".join(s for s in repo.split(";") if "MACRO repo_ns" in s))
@@ -77,7 +81,8 @@ def test_portal_keys_and_provenance(con: duckdb.DuckDBPyConnection) -> None:
         ("hubmap:HBM2.BBBB.222",),
     ]
     assert edges(con, "derived_from") == [
-        ("dataset:hubmap:HBM2.BBBB.222", "dataset:doi:10.35079/hbm1.aaaa.111", "dcc_api:hubmap")
+        ("dataset:doi:10.26275/aaaa-1111", "dataset:doi:10.26275/bbbb-2222", "dcc_api:sparc"),
+        ("dataset:hubmap:HBM2.BBBB.222", "dataset:doi:10.35079/hbm1.aaaa.111", "dcc_api:hubmap"),
     ]
 
 
@@ -93,8 +98,10 @@ def test_exrna_parsing(con: duckdb.DuckDBPyConnection) -> None:
 
 def test_creators(con: duckdb.DuckDBPyConnection) -> None:
     assert edges(con, "created") == [
+        ("person:name:kim b", "dataset:doi:10.26275/aaaa-1111", "dcc_api:sparc"),  # #99
         ("person:name:kim b", "dataset:doi:10.35079/hbm1.aaaa.111", "dcc_api:hubmap"),
         ("person:name:laurent l", "dataset:exrna:EXR-X1-AN", "dcc_api:exrna"),
+        ("person:orcid:0000-0001-2345-678X", "dataset:doi:10.26275/aaaa-1111", "dcc_api:sparc"),
         ("person:orcid:0000-0001-2345-678X", "dataset:doi:10.35079/hbm1.aaaa.111", "datacite"),
         (
             "person:orcid:0000-0001-2345-678X",

@@ -57,3 +57,12 @@ FROM (
     FROM (SELECT *, unnest(accessions) AS a FROM exrna_analysis)
 )
 GROUP BY src, dst, portal, field
+UNION ALL BY NAME
+-- Metabolomics Workbench (#98): a study is part of its project (mwTab PROJECT_ID).
+SELECT 'dataset:mw:' || study_id AS src, 'dataset:mw:' || project_id AS dst,
+       'dcc_api:metabolomics' AS primary_knowledge_source,
+       'knowledge_assertion' AS knowledge_level, 'automated_agent' AS agent_type,
+       NULL::VARCHAR AS method, as_of, to_json({field: 'PROJECT_ID'}) AS evidence,
+       NULL::VARCHAR[] AS derived_from
+FROM mw_studies
+WHERE project_id IS NOT NULL

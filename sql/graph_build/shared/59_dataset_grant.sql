@@ -23,4 +23,9 @@ SELECT 'dataset:' || identifier, 'grant:' || core_project(award), 'dcc_api:exrna
        max(fetched_at), to_json({awards: list_sort(list(DISTINCT award))})
 FROM exrna_analysis
 WHERE core_project(award) IS NOT NULL
-GROUP BY ALL;
+GROUP BY ALL
+UNION ALL
+-- Metabolomics Workbench studies (#98): NIH awards in the mwTab PR:FUNDING_SOURCE
+SELECT 'dataset:' || identifier, 'grant:' || core, 'dcc_api:metabolomics', as_of,
+       to_json({awards: raw_grant_ids})
+FROM mw_study_grants;

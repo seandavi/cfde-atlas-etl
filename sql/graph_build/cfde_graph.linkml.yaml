@@ -120,7 +120,8 @@ slots:
       submission), dcc_api:<program> (a program's portal API), ncbi:geo | ncbi:bioproject |
       ncbi:sra (repository records), ncbi:dbgap (approved requesters, #115), datacite:mdc (Data Citation Corpus),
       cfde-atlas:repo_datasets (seed routes, #114), datacite (DOI metadata of a DCC's
-      DataCite client, #118). Files keep one row per source
+      DataCite client, #118); for #98 / #99 dcc_api:metabolomics (Metabolomics Workbench
+      REST and mwTab) and dcc_api:sparc (Pennsieve Discover). Files keep one row per source
       (and method); dedupe across sources when querying.
   knowledge_level:
     slot_uri: biolink:knowledge_level
@@ -277,8 +278,10 @@ classes:
       A dataset: an identifier mentioned in Europe PMC full text (#86), a dataset-grade
       C2M2 collection (HuBMAP, SenNet, SPARC DOIs, 4DN experiment sets and experiments,
       LINCS, exRNA, GTEx, Metabolomics Workbench studies), a 4DN set's GEO / SRA /
-      ENCODE record (#117), or a CFDE program's repository dataset: dbGaP study, GEO
-      series, BioProject or SRA study (#114).
+      ENCODE record (#117), a CFDE program's repository dataset: dbGaP study, GEO
+      series, BioProject or SRA study (#114), a DCC deposit record (#118), every
+      Metabolomics Workbench study and project (#98), or every SPARC dataset on Pennsieve
+      and the datasets it derives from (#99).
     exact_mappings: [biolink:Dataset]
     id_prefixes: [dataset]
     annotations:
@@ -294,13 +297,13 @@ classes:
   Person:
     is_a: Node
     description: >-
-      An author, principal investigator or dbGaP requester: keyed by ORCID when the author record has one,
-      else by name (common names collide, name variants split). same_as edges link name
+      An author, principal investigator, dbGaP requester or dataset contributor: keyed
+      by ORCID when the record has one, else by name (common names collide, name variants split). same_as edges link name
       keys to ORCID keys.
     related_mappings: [biolink:Agent, schema:Person]
     id_prefixes: [person]
     annotations:
-      id_scheme: "person:orcid:<ORCID> when the author record has one, else person:name:<lower-cased last name> <first initial>"
+      id_scheme: "person:orcid:<ORCID> when the author or contributor record has one, else person:name:<lower-cased last name> <first initial>"
     slots: [orcid, method]
     slot_usage:
       label:
@@ -396,14 +399,16 @@ classes:
       or, for repository datasets (#114), Europe PMC annotations (epmc), the Data
       Citation Corpus (datacite:mdc) or the repository's own paper links (ncbi:geo |
       ncbi:bioproject | ncbi:sra, relation deposit); an exRNA Atlas analysis's reference
-      (dcc_api:exrna, relation deposit, #118).
+      (dcc_api:exrna, relation deposit, #118); the deposit paper a Metabolomics Workbench
+      study names in mwTab PR:/ST:PUBLICATIONS (dcc_api:metabolomics, #98) or a SPARC
+      dataset's externalPublications IsDescribedBy (dcc_api:sparc, #99), relation deposit.
     exact_mappings: [biolink:mentions]
     slots: [relation, sections]
     slot_usage:
       src: {range: Paper}
       dst: {range: Dataset}
       method:
-        description: "Labeling method, e.g. heuristic-v1; for datacite:mdc the corpus source (eupmc, czi)."
+        description: "Labeling method, e.g. heuristic-v1; for datacite:mdc the corpus source (eupmc, czi); for dcc_api:metabolomics | dcc_api:sparc how the paper was found (null: the record gives the PMID; doi-epmc | pmcid-epmc: Europe PMC resolved the DOI or PMCID)."
   HostedBy:
     is_a: Edge
     description: A dataset is hosted by a resource.
@@ -417,7 +422,9 @@ classes:
       A dataset was funded by a grant. Same predicate as funded_by, for dataset ->
       grant, from any route. Asserted: the producer names the grant (cfde:c2m2:<dcc>
       through collection_defined_by_project and the project's award; dcc_api:4dn from
-      the experiment set's award; dcc_api:exrna from the exRNA Atlas analysis's grant). Derived (cfde-atlas:inferred, deposit_paper-v1): a
+      the experiment set's award; dcc_api:exrna from the exRNA Atlas analysis's grant;
+      dcc_api:metabolomics from NIH award numbers in a study's mwTab PR:FUNDING_SOURCE,
+      #98). Derived (cfde-atlas:inferred, deposit_paper-v1): a
       paper that deposits the dataset (mentions, relation deposit) acknowledges the
       grant (funded_by).
     related_mappings: [schema:funding]
@@ -451,7 +458,8 @@ classes:
       deposit seen under several accessions counts once; a HuBMAP / SenNet dataset of the
       collection listing it, a HuBMAP dataset of the dbGaP study holding its sequence data,
       an exRNA analysis of its study and of the GEO / dbGaP / BioProject / SRA record it
-      names (dcc_api:hubmap | dcc_api:sennet | dcc_api:exrna, #118).
+      names (dcc_api:hubmap | dcc_api:sennet | dcc_api:exrna, #118); a Metabolomics
+      Workbench study of its project (dcc_api:metabolomics, mwTab PROJECT_ID, #98).
     exact_mappings: [biolink:part_of]
     slot_usage:
       src: {range: Dataset}
@@ -476,7 +484,8 @@ classes:
     description: >-
       A person made a dataset, as its producer records it: a contributor on a HuBMAP or
       SenNet dataset (dcc_api:hubmap | dcc_api:sennet), a creator on the dataset's DataCite
-      DOI (datacite), or the PI of an exRNA Atlas analysis (dcc_api:exrna). The person is
+      DOI (datacite), the PI of an exRNA Atlas analysis (dcc_api:exrna), or a contributor
+      on a SPARC dataset on Pennsieve (dcc_api:sparc, #99). The person is
       ORCID-keyed when the record has a well-formed ORCID, else name-keyed.
     exact_mappings: [schema:creator]
     related_mappings: [biolink:contributor]
@@ -484,7 +493,7 @@ classes:
       src: {range: Person}
       dst: {range: Dataset}
       evidence:
-        description: "The record's name, affiliation and (portals) is_contact flag."
+        description: "The record's name, affiliation and (portals) is_contact flag; for dcc_api:sparc the name and 1-based position in the contributor list."
   DerivedFrom:
     is_a: Edge
     description: >-
@@ -492,13 +501,15 @@ classes:
       records it (HuBMAP / SenNet immediate_ancestor_ids, dcc_api:hubmap | dcc_api:sennet):
       Central Process (the portal's pipeline output), Multi-Assay Split (one assay of a
       multi-assay dataset) or Lab Process. Use it to roll processed datasets up to the
-      primary dataset a paper cites.
+      primary dataset a paper cites. Also a SPARC dataset's externalPublications
+      IsDerivedFrom (dcc_api:sparc, #99): the depositor's statement that the dataset
+      reuses another.
     exact_mappings: [prov:wasDerivedFrom]
     slot_usage:
       src: {range: Dataset}
       dst: {range: Dataset}
       evidence:
-        description: "The portal's creation_action for the derived dataset."
+        description: "The portal's creation_action for the derived dataset (dcc_api:sparc: the DataCite relationship type)."
   # --- #115: dbGaP approved requesters
   RequestedAccess:
     is_a: Edge

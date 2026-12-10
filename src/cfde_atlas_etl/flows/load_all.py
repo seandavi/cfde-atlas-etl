@@ -41,7 +41,9 @@ from cfde_atlas_etl.flows.ga import load_ga
 from cfde_atlas_etl.flows.github import load_github
 from cfde_atlas_etl.flows.graph_files import graph_files
 from cfde_atlas_etl.flows.journals import load_journals
+from cfde_atlas_etl.flows.mw_studies import mw_studies
 from cfde_atlas_etl.flows.opportunities import load_opportunities
+from cfde_atlas_etl.flows.pennsieve import pennsieve
 from cfde_atlas_etl.flows.projects import load_projects
 from cfde_atlas_etl.flows.publications import load_publications
 from cfde_atlas_etl.flows.pubsearch_evidence import pubsearch_evidence
@@ -153,6 +155,9 @@ async def load_all() -> dict[str, Any]:
     # dbGaP approved requesters of the repository datasets' dbGaP studies -> staged (#115).
     name, dbg = await _safe("dbgap_requesters", dbgap_requesters)
     results[name] = dbg
+    # Metabolomics Workbench studies and SPARC/Pennsieve datasets -> staged files (#98, #99).
+    for name, deposit_flow in (("mw_studies", mw_studies), ("pennsieve", pennsieve)):
+        results[name] = (await _safe(name, deposit_flow))[1]
     # ROR matching reads graph.v_* (live views), so it can run before the rebuild (#89).
     name, ror = await _safe("ror_match", ror_match)
     results[name] = ror

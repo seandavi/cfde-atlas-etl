@@ -49,6 +49,19 @@ def latest(source: str, root: Path | None = None) -> Path:
     return p.resolve()
 
 
+def previous(source: str, name: str, root: Path | None = None) -> list[dict[str, Any]]:
+    """Records of `name`.ndjson.gz in the latest run of `source` ([] if none): a cache for
+    flows that only re-fetch what changed."""
+    try:
+        path = latest(source, root) / f"{name}.ndjson.gz"
+    except FileNotFoundError:
+        return []
+    if not path.exists():
+        return []
+    with gzip.open(path, "rt", encoding="utf-8") as f:
+        return [json.loads(line) for line in f]
+
+
 def _sha256(path: Path) -> str:
     h = hashlib.sha256()
     with path.open("rb") as f:
