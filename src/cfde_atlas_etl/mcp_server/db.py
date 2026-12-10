@@ -15,6 +15,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, LiteralString, cast
 
+from opentelemetry.instrumentation.utils import suppress_instrumentation
 from psycopg import Connection, IsolationLevel
 from psycopg import sql as pgsql
 from psycopg_pool import ConnectionPool
@@ -72,7 +73,8 @@ def _cap_cell(value: Any) -> Any:
 def _reset(conn: Connection[Any]) -> None:
     """Drop whatever a caller's SQL left on a pooled connection (set_config, advisory locks, ...)."""
     conn.autocommit = True
-    conn.execute("DISCARD ALL")
+    with suppress_instrumentation():  # no orphan trace per pool checkin
+        conn.execute("DISCARD ALL")
     conn.autocommit = False
 
 

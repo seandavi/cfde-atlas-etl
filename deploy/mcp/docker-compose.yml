@@ -3,6 +3,7 @@
 #
 # deploy/mcp/.env (gitignored) holds MCP_DATABASE_URL for the read-only role:
 #   MCP_DATABASE_URL=postgresql://cfde_atlas_mcp_ro:<GSM cfde-atlas-mcp-ro-db-password-onclappc02>@pg_main:5432/cfde_atlas_dev
+# and, when deploy.sh runs with OTEL_EXPORTER_OTLP_ENDPOINT set, the OTEL_* telemetry vars (#133, docs/mcp.md).
 # `just mcp-deploy` (or deploy/mcp/deploy.sh) writes it from GSM and (re)starts the service.
 services:
   cfde-atlas-mcp:
