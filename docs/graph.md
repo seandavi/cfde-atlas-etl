@@ -16,6 +16,47 @@ Rebuild with `SELECT graph.refresh()` (about 40 s). `flows.refresh_graph` runs i
 near the end of `flows.load_all`. `graph.dangling_edges` lists edges whose
 endpoints are missing from `graph.nodes` and should always be empty.
 
+## Graph files
+
+The same graph is also built as parquet files, one per node kind and per edge kind
+(`cfde_atlas_etl.graph_build`, run by `flows.graph_files` right after `refresh_graph`
+in `flows.load_all`). DuckDB reads `raw.*` / `analytics.*` from Postgres (read-only)
+and runs `sql/graph_build/`: `_macros.sql` (DuckDB ports of `graph.person_key()`,
+`org_name()`, `org_country()`, `core_project()`), `shared/*.sql` (ports of
+`graph.v_grant_details`, `v_funded_by`, `v_authorship`, `v_affiliation_org`), then
+`nodes/<kind>.sql` and `edges/<kind>.sql` in `spec.yaml` order. `spec.yaml` declares
+each kind's columns (typed, with descriptions), id scheme, edge endpoints and key.
+
+```
+$GRAPH_OUT_DIR/<YYYY-MM-DD>/{nodes,edges}/<kind>.parquet + manifest.json
+$GRAPH_OUT_DIR/latest -> <YYYY-MM-DD>     moved only when the checks pass
+$GRAPH_OUT_DIR/README.md                  layout, kinds, columns, ids, provenance
+```
+
+`GRAPH_OUT_DIR` defaults to `/data/davsean/data/cfde-graph`. Checks: columns and types
+match the spec, node ids unique (within and across kinds), edge keys unique, every edge
+endpoint is a node of the declared kind. Differences from `graph.nodes`/`graph.edges`:
+
+- Props are typed columns (no `props` JSON); every row has `source` and `as_of` (latest
+  `fetched_at` behind it), some edges `method` (ror | heuristic, or the mention label
+  method).
+- Edge files keep one row per source (`funded_by` from reporter, reporter_citing and
+  epmc separately), so dedupe on the edge key minus `source` for one row per link.
+- When several RePORTER records of a grant share its latest fiscal year, the build takes
+  the lowest `project_num`; `graph.v_grant_details` picks one arbitrarily, so PIs and
+  awardee orgs of those ~40 grants can differ from `graph.*`.
+
+```bash
+uv run python -m cfde_atlas_etl.graph_build build     # build + check + move latest
+uv run python -m cfde_atlas_etl.graph_build load-pg   # latest -> graph.n_<kind>, graph.e_<kind>
+uv run python -m cfde_atlas_etl.graph_build parity    # per-kind counts vs graph.nodes/edges
+uv run python -m cfde_atlas_etl.graph_build check DIR
+```
+
+`load-pg` replaces the typed tables `graph.n_<kind>` / `graph.e_<kind>` in one
+transaction (spec descriptions become column comments). `graph.nodes`/`graph.edges` and
+`graph.refresh()` are unchanged and still feed the chat app and MCP server.
+
 ## Nodes
 
 | kind | node_id | from | props |
@@ -77,14 +118,14 @@ endpoints are missing from `graph.nodes` and should always be empty.
 
 ## Graph-pattern queries with DuckPGQ (#88)
 
-`scripts/graph_pgq.py` attaches Postgres read-only, copies `graph.*` into DuckDB
-(one table per node and edge kind, with the props the queries use as typed columns),
-declares a SQL/PGQ `PROPERTY GRAPH cfde`, and runs `sql/graph/*.sql`:
+`scripts/graph_pgq.py` loads the [graph files](#graph-files) (`<GRAPH_OUT_DIR>/latest`,
+or `--build DIR`) into DuckDB, one table per node and edge kind with edges deduped
+across sources, declares a SQL/PGQ `PROPERTY GRAPH cfde`, and runs `sql/graph/*.sql`:
 
 ```bash
-uv run --extra graph python -m cfde_atlas_etl.scripts.graph_pgq             # all queries
-uv run --extra graph python -m cfde_atlas_etl.scripts.graph_pgq --query 02_outside_reuse
-uv run --extra graph python -m cfde_atlas_etl.scripts.graph_pgq --shell     # REPL with `con`
+uv run python -m cfde_atlas_etl.scripts.graph_pgq             # all queries
+uv run python -m cfde_atlas_etl.scripts.graph_pgq --query 02_outside_reuse
+uv run python -m cfde_atlas_etl.scripts.graph_pgq --shell     # REPL with `con`
 ```
 
 The load takes a few seconds, so building into memory each time is fine.
