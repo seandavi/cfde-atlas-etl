@@ -76,6 +76,9 @@ REPO_CONCURRENCY = int(os.environ.get("CFDE_GITHUB_REPO_CONCURRENCY", "4"))
 # 30 req/min authenticated, 10 req/min unauth. Serialize search calls
 # with a wall-clock gap to stay under the cap.
 SEARCH_MIN_INTERVAL = 2.1  # seconds between consecutive search calls -> ~28 req/min
+# Search allows 5 boolean operators: 6 grants per query, a hit is credited to the grants in
+# its topics, name or description (grant_hit).
+SEARCH_BATCH = 6
 
 
 async def load_core_project_numbers() -> list[str]:
@@ -152,6 +155,13 @@ async def load_drc_code() -> list[dict[str, Any]]:
     return out
 
 
+def grant_hit(grant: str, repo: dict[str, Any]) -> bool:
+    """The grant number is one of the repo's topics or in its name or description."""
+    g = grant.lower()
+    text = f"{repo.get('name') or ''} {repo.get('description') or ''}".lower()
+    return g in (repo.get("topics") or []) or g in text
+
+
 async def all_grants() -> tuple[list[str], list[str]]:
     """(every grant to search, the CFDE core projects among them)."""
     core_projects = await load_core_project_numbers()
@@ -163,13 +173,19 @@ async def stage_github(
 ) -> dict[str, list[dict[str, Any]]]:
     """Search every grant, fetch the DRC repos, stage source `github`; return hits per grant."""
     hits: dict[str, list[dict[str, Any]]] = {}
-    for i, g in enumerate(grants):
+    failed: list[str] = []
+    batches = [grants[i : i + SEARCH_BATCH] for i in range(0, len(grants), SEARCH_BATCH)]
+    for i, batch in enumerate(batches):
         if i > 0:
             await asyncio.sleep(SEARCH_MIN_INTERVAL)
         try:
-            hits[g] = (await discover_repos(g, client))[1]
+            found = (await discover_repos(" OR ".join(batch), client))[1]
         except Exception as exc:
-            logger.warning("discover_repos failed for %s: %s", g, exc)
+            logger.warning("discover_repos failed for %s: %s", batch, exc)
+            failed += batch
+            continue
+        for g in batch:
+            hits[g] = [r for r in found if grant_hit(g, r)]
     if grants and not hits:  # keep the previous staged run rather than an empty one
         raise RuntimeError(f"GitHub search failed for all {len(grants)} grants")
     repos = {int(r["id"]): r for rs in hits.values() for r in rs}
@@ -199,9 +215,10 @@ async def stage_github(
     ]
     meta = {
         "grants_searched": len(grants),
-        "grants_failed": sorted(set(grants) - set(hits)),
+        "grants_failed": failed,
         "drc_missing": drc_missing,
-        "query": "GET /search/repositories?q=<core project number> (name, description, topics)",
+        "query": f"GET /search/repositories?q=<{SEARCH_BATCH} core project numbers joined by OR>"
+        " (matches name, description, topics)",
     }
     with staging.stage("github", meta=meta) as run:
         run.write_ndjson("repos", sorted(repos.values(), key=lambda r: r["full_name"].lower()))
@@ -215,11 +232,11 @@ async def stage_github(
 
 @retry(3, 30)
 async def discover_repos(
-    core_project_number: str,
+    query: str,
     client: httpx.AsyncClient,
 ) -> tuple[str, list[dict[str, Any]]]:
-    hits = await search_repos(core_project_number, client=client)
-    return core_project_number, hits
+    hits = await search_repos(query, client=client)
+    return query, hits
 
 
 @retry(3, 30)
@@ -317,8 +334,8 @@ async def load_github() -> int:
 
         # Group: repo_id -> (repo_dict, [core_project_numbers, ...])
         groups: dict[int, tuple[dict[str, Any], list[str]]] = {}
-        for cp, hits in discovery_results:
-            for repo in hits:
+        for cp, found in discovery_results:
+            for repo in found:
                 rid = int(repo["id"])
                 if rid not in groups:
                     groups[rid] = (repo, [])
@@ -366,6 +383,7 @@ if __name__ == "__main__":
         help="stage source github for these grants (default: all); no raw.* writes",
     )
     a = ap.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     if a.stage_only is None:
         asyncio.run(load_github())
     else:
