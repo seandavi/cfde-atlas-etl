@@ -344,7 +344,7 @@ unchanged, so a weekly run only pays for new pairs.
 - **Resource use, not data**: KOMP2 mice, alleles and ES cells were labeled reuse_analysis
   by hand; the rubric is about data, so whether material use counts is a program decision.
 
-## Open questions (for the program office)
+## Open questions (for the program office, #144)
 
 1. **Human re-label.** The 217 hand labels were made by an AI agent. A person should re-label
    a random subset (say 50, across strata) and we report agreement before these numbers go
