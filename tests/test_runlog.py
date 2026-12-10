@@ -68,3 +68,26 @@ async def test_flow_events() -> None:
     assert end[0]["status"] == "ok" and end[0]["rows"] == {"raw.a": 3, "raw.b": 4}
     assert end[1]["status"] == "failed" and end[1]["error"] == "RuntimeError: nope"
     assert all(isinstance(x["elapsed_s"], float) for x in end)
+
+
+def test_retry_does_not_retry_http_client_errors():
+    import asyncio
+    import contextlib
+
+    import httpx
+
+    from cfde_atlas_etl.runlog import retry
+
+    calls = {"n": 0}
+
+    @retry(3, 0.01)
+    async def fetch(code: int) -> None:
+        calls["n"] += 1
+        req = httpx.Request("GET", "https://example.org")
+        raise httpx.HTTPStatusError("x", request=req, response=httpx.Response(code, request=req))
+
+    for code, expected in [(404, 1), (403, 1), (429, 4), (503, 4)]:
+        calls["n"] = 0
+        with contextlib.suppress(httpx.HTTPStatusError):
+            asyncio.run(fetch(code))
+        assert calls["n"] == expected, (code, calls["n"])
