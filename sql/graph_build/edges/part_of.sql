@@ -16,3 +16,15 @@ FROM (
     FROM (SELECT accession, unnest(external_references) AS r, fetched_at FROM fourdn_set)
 )
 GROUP BY src, dst, field
+UNION ALL BY NAME
+-- Repository datasets (#114): GEO series and SRA studies -> their BioProject, SubSeries ->
+-- SuperSeries, as the repository records them (omicidx), so one deposit seen under several
+-- accessions counts once.
+SELECT 'dataset:' || repo_ns_of(child) || ':' || child AS src,
+       'dataset:' || repo_ns_of(parent) || ':' || parent AS dst,
+       CASE WHEN child LIKE 'GSE%' THEN 'ncbi:geo' ELSE 'ncbi:sra' END AS primary_knowledge_source,
+       'knowledge_assertion' AS knowledge_level, 'automated_agent' AS agent_type,
+       NULL::VARCHAR AS method, repo_as_of() AS as_of,
+       to_json({relation: relation, field: source}) AS evidence,
+       NULL::VARCHAR[] AS derived_from
+FROM '{{staged:repo_datasets}}/part_of.parquet'

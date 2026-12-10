@@ -1,5 +1,6 @@
 -- Datasets papers mention (#86), every dataset-grade C2M2 collection, and the 4DN sets,
--- experiments and repository records the 4DN API names (#117).
+-- experiments and repository records the 4DN API names (#117), and CFDE programs'
+-- repository datasets (#114).
 WITH ids AS (
     SELECT identifier, resource, NULL AS name, 'dataset_mentions' AS source, fetched_at
     FROM pg.raw.dataset_mentions
@@ -7,11 +8,18 @@ WITH ids AS (
     SELECT identifier, dcc, name, 'c2m2', fetched_at FROM c2m2_dataset
     UNION ALL
     SELECT identifier, resource, name, '4dn', fetched_at FROM fourdn_dataset
+    UNION ALL
+    -- repository datasets of CFDE programs (#114): dbGaP, GEO, BioProject, SRA study
+    SELECT identifier, repo_ns(accession_type), title, 'repo_datasets', as_of FROM repo_datasets
 ),
 c2m2 AS (
     SELECT identifier, dcc_id, name FROM pg.analytics.c2m2_dataset_ids
     UNION ALL
     SELECT identifier, dcc_id, name FROM c2m2_dataset
+    UNION ALL
+    -- repository accessions a DCC lists in C2M2 (seed route r1_c2m2, #114)
+    SELECT DISTINCT d.identifier, 'cfde_registry_dcc:' || s.slug, NULL
+    FROM repo_seed s JOIN repo_datasets d USING (node_id) WHERE s.route = 'r1_c2m2'
 )
 SELECT 'dataset:' || i.identifier AS node_id,
        COALESCE(max(c.name), max(i.name), i.identifier) AS label,

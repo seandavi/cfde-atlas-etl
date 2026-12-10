@@ -21,3 +21,23 @@ SELECT paper, 'dataset:4dn:' || accession,
        NULL::VARCHAR[]
 FROM fourdn_paper
 WHERE paper IS NOT NULL
+UNION ALL BY NAME
+-- Repository datasets (#114), one row per route. Europe PMC annotations and the Data
+-- Citation Corpus (method = its source: eupmc text mining, czi model) say the paper names
+-- the accession; the repository's own paper links (omicidx publication_accession_linkage)
+-- are deposit evidence.
+SELECT src, dst,
+       CASE route WHEN 'repo_link' THEN 'deposit' END AS relation, NULL::VARCHAR[] AS sections,
+       CASE route WHEN 'epmc' THEN 'epmc' WHEN 'mdc' THEN 'datacite:mdc'
+                  ELSE 'ncbi:' || CASE any_value(detail) WHEN 'geo_series' THEN 'geo'
+                                      WHEN 'sra_study' THEN 'sra' ELSE 'bioproject' END END
+           AS primary_knowledge_source,
+       CASE WHEN route = 'repo_link' THEN 'knowledge_assertion' ELSE 'prediction' END AS knowledge_level,
+       CASE WHEN route = 'repo_link' THEN 'manual_agent'
+            WHEN route = 'mdc' AND method = 'czi' THEN 'computational_model'
+            ELSE 'text_mining_agent' END AS agent_type,
+       method, repo_as_of() AS as_of,
+       to_json({pmcid: max(pmcid), route: route, detail: list_sort(list(DISTINCT detail))}) AS evidence,
+       NULL::VARCHAR[] AS derived_from
+FROM (SELECT *, CASE route WHEN 'mdc' THEN detail END AS method FROM repo_links)
+GROUP BY src, dst, route, method

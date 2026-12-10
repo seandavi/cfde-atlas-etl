@@ -133,8 +133,8 @@ transaction (spec descriptions become column comments) and recreates the
 |---|---|---|---|
 | paper | `pmid:<pmid>` (else `epmc:<source>:<id>`) | `analytics.publications`, `raw.icite_citing_pubs`, `raw.epmc_papers`, `analytics.pubsearch_current` | `pub_year`, `cfde_awardee`, `sources` |
 | grant | `grant:<core project number>` | `raw.reporter_projects` (CFDE), `raw.reporter_citing_projects`, grant ids on Europe PMC records, C2M2 projects, the 4DN API | `cfde`, `activity_code`, `agency_code`, `organization`, `org_country`, `fiscal_year`, `cfde_data_producer` |
-| dataset | `dataset:<identifier>` (`doi:…`, `mw:ST…`, `lincs:LDG-…`, `exrna:…`, `4dn:…`, `gtex:…`, `geo:GSE…`) | `raw.dataset_mentions`, every dataset-grade C2M2 collection (not GlyGen, IDG, Kids First, HMP), the 4DN API's sets, experiments and GEO/SRA/ENCODE records | `identifier`, `resource`, `in_c2m2`, `c2m2_dcc_id` |
-| resource | `resource:<slug>` | `raw.dataset_mentions` | — |
+| dataset | `dataset:<identifier>` (`doi:…`, `mw:ST…`, `lincs:LDG-…`, `exrna:…`, `4dn:…`, `gtex:…`, `geo:GSE…`, `dbgap:phs…`, `bioproject:PRJ…`, `sra:SRP…`) | `raw.dataset_mentions`, every dataset-grade C2M2 collection (not GlyGen, IDG, Kids First, HMP), the 4DN API's sets, experiments and GEO/SRA/ENCODE records, CFDE programs' [repository datasets](#repository-datasets-114) | `identifier`, `resource`, `in_c2m2`, `c2m2_dcc_id` |
+| resource | `resource:<slug>` | `raw.dataset_mentions`; repositories (`dbgap`, `geo`, `bioproject`, `sra`) and CFDE programs (C2M2 DCC slug: `gtex`, `kidsfirst`, …) from repository datasets | — |
 | person | `person:orcid:<ORCID>` when the author record has one, else `person:name:<last name> <first initial>` | authors (iCite, Europe PMC), RePORTER PIs | `orcid`, `method` (orcid \| name) |
 | org | `org:ror:<id>` when ROR chose a match, else `org:<lower-cased name>` | author affiliations, RePORTER organizations, `raw.ror_affiliation_match` | `ror_id`, `country` |
 
@@ -152,7 +152,40 @@ transaction (spec descriptions become column comments) and recreates the
 | hosted_by | dataset → resource | — |
 | dataset_funded_by | dataset → grant | asserted by C2M2 / the 4DN API, or derived from deposit papers (see [Edge provenance](#edge-provenance)) |
 | same_as | name-keyed person → ORCID-keyed person | `n_orcids` (see [People](#people)) |
-| part_of | dataset → dataset | 4DN experiment → experiment set, experiment set → GEO/SRA/ENCODE record |
+| part_of | dataset → dataset | 4DN experiment → experiment set, experiment set → GEO/SRA/ENCODE record; GEO series / SRA study → BioProject, SubSeries → SuperSeries (`ncbi:geo`, `ncbi:sra`) |
+| attributed_to | dataset → resource (program) | repository dataset → CFDE program, one row per seed route (`method`) |
+
+## Repository datasets (#114)
+
+CFDE programs' datasets in NIH repositories: dbGaP studies (`dataset:dbgap:phs000424`,
+version stripped), GEO series, BioProject and SRA studies. GTEx `phs000424` alone is
+about 40% of external reuse papers (docs/reuse/cfde-dataset-inventory.md).
+
+- **Stage** (`scripts/stage_repo_datasets.py`, runs in the cdsci-lake environment; the
+  lake boundary of #106): the seed routes of `experiments/reuse/build_seed.py` over the
+  lake (RePORTER, omicidx, Europe PMC annotations, iCite) and atlas C2M2, plus the Data
+  Citation Corpus v4.1, written to `<DATA_DIR>/raw/repo_datasets/<date>/` with the lake
+  snapshot id and table `snapshot_version`s in the manifest. The build reads only those
+  files (`shared/50_repo_datasets.sql`).
+- **Nodes**: tier-1, non-excluded seed accessions (the "GEO DCC" slice and the exRNA
+  parent-cohort xrefs are excluded), plus one hop of `part_of` partners (the BioProject or
+  SuperSeries of a seed GSE/SRP). Papers linked to them are added as `paper` nodes (iCite
+  title and year). HMP's C2M2 SRA samples and runs are not mapped to studies.
+- **attributed_to** dataset → `resource:<program>`, `method` = seed route: `r1_c2m2`
+  (`cfde:c2m2:<dcc>`, knowledge_assertion), `r2_link` (the repository links the accession
+  to a program-funded paper), `r3_grant` (program grant number in the record text),
+  `r4_dbgap_name` (dbGaP study named for the program); the last three are
+  `cfde-atlas:repo_datasets` predictions.
+- **mentions** paper → dataset, one row per route: `epmc` (Europe PMC annotations),
+  `datacite:mdc` with `method` = the corpus source (`eupmc` text mining, `czi` model), both
+  predictions with no relation label; and the repository's own paper links (`ncbi:geo`,
+  `ncbi:bioproject`, `ncbi:sra`; omicidx `publication_accession_linkage`) as
+  `knowledge_assertion` with relation `deposit`, so they also feed `dataset_funded_by`
+  (deposit_paper-v1).
+- **part_of** (`ncbi:geo`, `ncbi:sra`) and **hosted_by** dataset → `resource:<repository>`.
+
+`sql/graph/05_repo_datasets.sql` counts datasets, deposits (accessions collapsed onto
+their BioProject) and papers per program × repository × route.
 
 ## Size (2026-12-08)
 
