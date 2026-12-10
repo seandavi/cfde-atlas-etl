@@ -1,5 +1,7 @@
 # Graph model (`graph` schema)
 
+A map of the node and edge kinds, built, in progress and planned, is in [`graph-map.html`](graph-map.html).
+
 A clickable map of every source, the links it creates, and their status (built / in progress / planned) is in [`ecosystem-map.html`](ecosystem-map.html). Open it in a browser; it can export a standalone SVG.
 
 One property graph over everything the ETL knows about CFDE's research impact:
