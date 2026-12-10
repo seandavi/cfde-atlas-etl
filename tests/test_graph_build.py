@@ -10,16 +10,30 @@ import pytest
 from cfde_atlas_etl import graph_build as gb
 
 SPEC = """
-common:
-  node_columns: [[node_id, VARCHAR, id], [label, VARCHAR, label]]
-  node_provenance: [[source, "VARCHAR[]", sources]]
-  edge_columns: [[src, VARCHAR, src], [dst, VARCHAR, dst]]
-  edge_provenance: [[source, VARCHAR, source]]
-nodes:
-  person: {description: P, id: "person:<x>", columns: [[n, INTEGER, a number]]}
-  paper: {description: A, id: "paper:<x>", columns: []}
-edges:
-  authored: {description: E, src: person, dst: paper, columns: []}
+slots:
+  node_id: {identifier: true, description: id}
+  label: {description: label}
+  source: {multivalued: true, description: sources}
+  edge_id: {identifier: true, description: edge id}
+  src: {description: src}
+  dst: {description: dst}
+  primary_knowledge_source: {description: pks}
+  knowledge_level: {range: KnowledgeLevelEnum, description: level}
+  n: {range: integer, description: a number}
+enums:
+  KnowledgeLevelEnum: {permissible_values: {knowledge_assertion: {}, prediction: {}}}
+classes:
+  Node: {abstract: true, slots: [node_id, label], mixins: [NodeProv]}
+  NodeProv: {mixin: true, slots: [source]}
+  Edge: {abstract: true, slots: [edge_id, src, dst], mixins: [EdgeProv]}
+  EdgeProv: {mixin: true, slots: [primary_knowledge_source, knowledge_level]}
+  Person: {is_a: Node, description: P, annotations: {id_scheme: "person:<x>"}, slots: [n]}
+  Paper: {is_a: Node, description: A, annotations: {id_scheme: "paper:<x>"}}
+  Authored:
+    is_a: Edge
+    description: E
+    slot_usage: {src: {range: Person}, dst: {range: Paper}}
+    unique_keys: {edge_key: {unique_key_slots: [src, dst, primary_knowledge_source]}}
 """
 
 FILES = {
@@ -29,13 +43,14 @@ FILES = {
     "shared/20_links.sql": "CREATE OR REPLACE TEMP TABLE links AS SELECT pid(k) AS src, 'paper:1' AS dst FROM people;",
     "nodes/person.sql": "SELECT pid(k) AS node_id, k AS label, n::INT AS n, ['x'] AS source FROM people",
     "nodes/paper.sql": "SELECT 'paper:1' AS node_id, 'P1' AS label, ['x'] AS source",
-    "edges/authored.sql": "SELECT src, dst, 'x' AS source FROM links",
+    "edges/authored.sql": "SELECT src, dst, 'x' AS primary_knowledge_source, "
+    "'knowledge_assertion' AS knowledge_level FROM links",
 }
 
 
 def fixture(tmp_path: Path, **overrides: str) -> Path:
     sql = tmp_path / "sql"
-    for name, text in {"spec.yaml": SPEC, **FILES, **overrides}.items():
+    for name, text in {gb.SCHEMA: SPEC, **FILES, **overrides}.items():
         (sql / name).parent.mkdir(parents=True, exist_ok=True)
         (sql / name).write_text(text)
     return sql
@@ -74,6 +89,8 @@ def test_runner_order_and_clean_build(tmp_path: Path) -> None:
         "counts": gb.counts(out, r["spec"]),
     }
     assert "### authored (2 rows)" in gb.readme(r["spec"], m)
+    assert r["spec"]["edges"]["authored"]["columns"][0][0] == "edge_id"
+    assert r["spec"]["nodes"]["person"]["columns"][2] == ["n", "INTEGER", "a number"]
 
 
 def test_check_catches_dangling_duplicate_and_type(tmp_path: Path) -> None:
@@ -81,12 +98,14 @@ def test_check_catches_dangling_duplicate_and_type(tmp_path: Path) -> None:
         tmp_path,
         **{
             "nodes/paper.sql": "SELECT 'paper:2' AS node_id, 'P2' AS label, ['x'] AS source",
-            "edges/authored.sql": "SELECT src, dst, 'x' AS source FROM links UNION ALL "
-            "SELECT 'person:a', 'paper:1', 'x'",
+            "edges/authored.sql": "SELECT src, dst, 'x' AS primary_knowledge_source, "
+            "'knowledge_assertion' AS knowledge_level FROM links UNION ALL "
+            "SELECT 'person:a', 'paper:1', 'x', 'bogus'",
         },
     )
     errors = gb.check(out, r["spec"])
     assert any("duplicate keys" in e for e in errors)
+    assert any("knowledge_level is not one of" in e for e in errors)
     # dangling/type checks run once keys are clean
     out, r = build(
         tmp_path,
@@ -114,3 +133,14 @@ def test_repo_spec_matches_sql_files() -> None:
         assert files == set(spec[group])
     for k in spec["edges"].values():
         assert k["src"] in spec["nodes"] and k["dst"] in spec["nodes"]
+        assert all(c in [n for n, _, _ in k["columns"]] for c in k["key"])
+    assert spec["edges"]["pi_of"]["src"] == "person"
+
+
+def test_edge_id_is_stable_hash_of_kind_and_key() -> None:
+    con = duckdb.connect()
+    sql = gb.edge_id_sql("cites", ["src", "dst", "method"])
+    got = con.execute(
+        f"SELECT {sql} = md5('cites|a|b|') FROM (SELECT 'a' AS src, 'b' AS dst, NULL AS method)"
+    ).fetchone()
+    assert got == (True,)

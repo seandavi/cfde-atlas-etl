@@ -1,0 +1,372 @@
+# CFDE graph schema (LinkML). One class per node kind (is_a: Node) and per edge kind
+# (is_a: Edge), built in the order listed. Each kind's rows come from nodes/<kind>.sql or
+# edges/<kind>.sql (after _macros.sql and shared/*.sql); <kind> is the class name in
+# snake_case (PiOf -> pi_of). cfde_atlas_etl.graph_build reads this file as plain YAML
+# (no linkml import): columns are Node/Edge's slots, then the class's own slots, then the
+# provenance mixin's; DuckDB types come from each slot's range (see graph_build.TYPES).
+# Descriptions (slot_usage wins over the slot's) become the README and the Postgres
+# column comments. Lint: uv run --extra schema linkml-lint sql/graph_build/cfde_graph.linkml.yaml
+id: https://github.com/seandavi/cfde-atlas-etl/graph
+name: cfde_graph
+title: CFDE graph
+description: >-
+  Property graph over CFDE research impact: awardee papers, the papers that cite them,
+  the grants behind both, the datasets papers mention, and the people and organizations
+  involved. Edges carry Biolink-style provenance so parallel routes between the same
+  nodes can be compared.
+license: MIT
+version: "2"
+prefixes:
+  linkml: https://w3id.org/linkml/
+  biolink: https://w3id.org/biolink/vocab/
+  schema: http://schema.org/
+  cito: http://purl.org/spar/cito/
+  cfde_graph: https://github.com/seandavi/cfde-atlas-etl/graph/
+  # node_id prefixes (the namespaces are labels, not resolvable URLs, except pmid)
+  pmid: http://identifiers.org/pubmed/
+  epmc: https://europepmc.org/article/
+  grant: https://github.com/seandavi/cfde-atlas-etl/graph/grant/
+  dataset: https://github.com/seandavi/cfde-atlas-etl/graph/dataset/
+  resource: https://github.com/seandavi/cfde-atlas-etl/graph/resource/
+  person: https://github.com/seandavi/cfde-atlas-etl/graph/person/
+  org: https://github.com/seandavi/cfde-atlas-etl/graph/org/
+default_prefix: cfde_graph
+default_range: string
+imports:
+  - linkml:types
+
+types:
+  json:
+    typeof: string
+    uri: xsd:string
+    description: A JSON document (DuckDB JSON; json in Postgres).
+
+enums:
+  KnowledgeLevelEnum:
+    description: Biolink knowledge level of a statement (subset used here).
+    enum_uri: biolink:KnowledgeLevelEnum
+    permissible_values:
+      knowledge_assertion:
+        description: The source states it.
+        meaning: biolink:knowledge_assertion
+      logical_entailment:
+        description: Derived by the build from other edges (see derived_from).
+        meaning: biolink:logical_entailment
+      prediction:
+        description: Made by a classifier, matcher or heuristic.
+        meaning: biolink:prediction
+      observation:
+        description: Reported as observed.
+        meaning: biolink:observation
+      not_provided:
+        description: Unknown.
+        meaning: biolink:not_provided
+  AgentTypeEnum:
+    description: Biolink agent type of whatever produced a statement (subset used here).
+    enum_uri: biolink:AgentTypeEnum
+    permissible_values:
+      manual_agent:
+        description: A person, e.g. a curator.
+        meaning: biolink:manual_agent
+      automated_agent:
+        description: Software applying fixed rules, e.g. a database export or this build.
+        meaning: biolink:automated_agent
+      text_mining_agent:
+        description: Software reading free text.
+        meaning: biolink:text_mining_agent
+      data_analysis_pipeline:
+        description: An analysis pipeline.
+        meaning: biolink:data_analysis_pipeline
+      computational_model:
+        description: A trained or statistical model.
+        meaning: biolink:computational_model
+      not_provided:
+        description: Unknown.
+        meaning: biolink:not_provided
+
+slots:
+  # --- every node
+  node_id:
+    identifier: true
+    description: Namespaced node id (see the kind's id scheme); unique within the kind and across kinds.
+  label:
+    slot_uri: rdfs:label
+    description: Human-readable name.
+  source:
+    range: string
+    multivalued: true
+    description: Sources this node was seen in (sorted; see Sources in the README).
+  as_of:
+    range: datetime
+    description: Latest fetched_at among the source rows behind this node (null when no source records one).
+  # --- every edge
+  edge_id:
+    identifier: true
+    description: >-
+      Stable edge id: md5 of the kind and the edge key (src, dst, any kind-specific key
+      columns, primary_knowledge_source, method). Derived edges cite it in derived_from.
+  src:
+    slot_uri: biolink:subject
+    description: node_id of the source endpoint.
+  dst:
+    slot_uri: biolink:object
+    description: node_id of the destination endpoint.
+  primary_knowledge_source:
+    slot_uri: biolink:primary_knowledge_source
+    description: >-
+      Who asserts the edge: nih:reporter, nih:icite, epmc,
+      cfde-atlas:dataset_mentions, cfde-atlas:inferred. Files keep one row per source
+      (and method); dedupe across sources when querying.
+  knowledge_level:
+    slot_uri: biolink:knowledge_level
+    range: KnowledgeLevelEnum
+    required: true
+    description: >-
+      Biolink knowledge level: knowledge_assertion (the source states it), prediction
+      (a matcher or heuristic made it), logical_entailment (derived from other edges).
+  agent_type:
+    slot_uri: biolink:agent_type
+    range: AgentTypeEnum
+    required: true
+    description: Biolink agent type of what produced the edge (automated_agent, text_mining_agent, ...).
+  method:
+    description: "Method behind the edge when it is not stated directly by the source, e.g. ror | heuristic, heuristic-v1, deposit_paper-v1."
+  evidence:
+    range: json
+    description: Supporting detail from the source (sentence, raw field, path), when available.
+  derived_from:
+    range: string
+    multivalued: true
+    description: Derived edges only, the edge_ids of the edges they were derived from.
+  # --- kind-specific
+  pub_year:
+    range: integer
+    description: Publication year (max over sources).
+  cfde_awardee:
+    range: boolean
+    description: True when RePORTER links the paper to a CFDE grant (analytics.publications).
+  core_project_number:
+    description: NIH core project number (activity + IC + 6-digit serial).
+  cfde:
+    range: boolean
+    description: True for CFDE-funded projects (raw.reporter_projects).
+  activity_code:
+    description: "NIH activity code (from RePORTER, else the first three characters of the core number)."
+  agency_code:
+    description: Funding IC from RePORTER.
+  organization:
+    description: Awardee organization name from RePORTER.
+  org_country:
+    description: Awardee organization country from RePORTER.
+  fiscal_year:
+    range: integer
+    description: Fiscal year of the RePORTER record used (latest).
+  identifier:
+    description: "Canonical identifier (doi:..., mw:ST..., lincs:LDG-..., exrna:..., 4dn:...)."
+  resource:
+    description: Resource slug the identifier pattern belongs to.
+  in_c2m2:
+    range: boolean
+    description: True when the identifier appears in a DCC's C2M2 submission.
+  c2m2_dcc_id:
+    description: DCC whose C2M2 holds the identifier.
+  orcids:
+    multivalued: true
+    description: ORCIDs seen on Europe PMC author records (not part of the key).
+  ror_id:
+    slot_uri: schema:identifier
+    description: ROR URL when the node is a ROR organization.
+  country:
+    description: "Country of the affiliation (ROR's, else the heuristic)."
+  position:
+    range: integer
+    description: 1-based author position.
+  n_authors:
+    range: integer
+    description: Number of authors on the paper.
+  is_last:
+    range: boolean
+    description: True when the person is the last author.
+  paper:
+    range: Paper
+    description: node_id of the paper whose author record gives the affiliation.
+  nih_profile_id:
+    description: NIH RePORTER PI profile id.
+  relation:
+    description: "deposit | reuse | mixed | reference | unclear (heuristic keyword label: a triage signal, not a verdict)."
+  sections:
+    multivalued: true
+    description: Paper sections the identifier was found in.
+
+classes:
+  Node:
+    abstract: true
+    description: A graph node. Columns node_id and label come first, NodeProvenance last.
+    slots: [node_id, label]
+    mixins: [NodeProvenance]
+  NodeProvenance:
+    mixin: true
+    description: Where a node was seen.
+    slots: [source, as_of]
+  Edge:
+    abstract: true
+    description: >-
+      A graph edge (src -> dst). Columns edge_id, src and dst come first, EdgeProvenance
+      last. Edge key (unique per file): src, dst, the kind's extra key slots,
+      primary_knowledge_source, method.
+    class_uri: biolink:Association
+    slots: [edge_id, src, dst]
+    mixins: [EdgeProvenance]
+  EdgeProvenance:
+    mixin: true
+    description: >-
+      Biolink-style edge provenance, so parallel routes between the same nodes (asserted
+      by different sources, or derived) stay separate rows that can be compared.
+    slots: [primary_knowledge_source, knowledge_level, agent_type, method, as_of, evidence, derived_from]
+    slot_usage:
+      as_of:
+        description: Latest fetched_at among the source rows behind this edge.
+
+  # ---------------------------------------------------------------- nodes
+  Paper:
+    is_a: Node
+    description: A publication (CFDE awardee paper, a paper citing one, or a Europe PMC search hit).
+    exact_mappings: [biolink:Publication]
+    id_prefixes: [pmid, epmc]
+    annotations:
+      id_scheme: "pmid:<pmid>, else epmc:<epmc source>:<epmc id> for records without a PMID"
+    slots: [pub_year, cfde_awardee]
+  Grant:
+    is_a: Node
+    description: An NIH grant, keyed by core project number.
+    related_mappings: [schema:Grant]
+    id_prefixes: [grant]
+    annotations:
+      id_scheme: "grant:<core project number>, e.g. grant:R01CA123456"
+    slots: [core_project_number, cfde, activity_code, agency_code, organization, org_country, fiscal_year]
+  Dataset:
+    is_a: Node
+    description: A dataset identifier mentioned in Europe PMC full text (#86).
+    exact_mappings: [biolink:Dataset]
+    id_prefixes: [dataset]
+    annotations:
+      id_scheme: "dataset:<identifier>, e.g. dataset:doi:10.35079/hbm733.rlxg.597, dataset:mw:ST001234"
+    slots: [identifier, resource, in_c2m2, c2m2_dcc_id]
+  Resource:
+    is_a: Node
+    description: A data resource (DCC portal or repository) that hosts datasets.
+    related_mappings: [schema:DataCatalog]
+    id_prefixes: [resource]
+    annotations:
+      id_scheme: "resource:<slug>, e.g. resource:hubmap"
+  Person:
+    is_a: Node
+    description: "An author or principal investigator. v1 key: common names collide, name variants split."
+    related_mappings: [biolink:Agent, schema:Person]
+    id_prefixes: [person]
+    annotations:
+      id_scheme: "person:<lower-cased last name> <first initial>"
+    slots: [orcids]
+  Org:
+    is_a: Node
+    description: An institution, a ROR organization when ROR matched the affiliation string.
+    related_mappings: [biolink:Agent, schema:Organization]
+    id_prefixes: [org]
+    annotations:
+      id_scheme: "org:ror:<ROR id> when ROR chose a match, else org:<lower-cased heuristic name>"
+    slots: [ror_id, country, method]
+    slot_usage:
+      country:
+        description: "Most frequent country over the affiliation strings (ROR's, else the heuristic)."
+      method:
+        description: "How the node was keyed: ror | heuristic."
+
+  # ---------------------------------------------------------------- edges
+  Cites:
+    is_a: Edge
+    description: A paper cites a CFDE awardee paper (iCite).
+    related_mappings: [cito:cites]
+    slot_usage:
+      src: {range: Paper}
+      dst: {range: Paper}
+  FundedBy:
+    is_a: Edge
+    description: A paper acknowledges a grant (RePORTER publication links, or grant ids on Europe PMC records).
+    related_mappings: [schema:funding]
+    slot_usage:
+      src: {range: Paper}
+      dst: {range: Grant}
+  Authored:
+    is_a: Edge
+    description: A person is an author of a paper.
+    exact_mappings: [biolink:author]
+    slots: [position, n_authors, is_last]
+    slot_usage:
+      src: {range: Person}
+      dst: {range: Paper}
+  Affiliated:
+    is_a: Edge
+    description: A person is affiliated with an org on a given paper (one row per paper and country).
+    related_mappings: [biolink:affiliation]
+    slots: [paper, country]
+    unique_keys:
+      edge_key:
+        unique_key_slots: [src, dst, paper, country, primary_knowledge_source, method]
+    slot_usage:
+      src: {range: Person}
+      dst: {range: Org}
+      method:
+        description: "How the org was matched: ror | heuristic."
+  PiOf:
+    is_a: Edge
+    description: A person is a principal investigator on a grant (RePORTER).
+    related_mappings: [biolink:contributor]
+    slots: [nih_profile_id]
+    unique_keys:
+      edge_key:
+        unique_key_slots: [src, dst, nih_profile_id, primary_knowledge_source, method]
+    slot_usage:
+      src: {range: Person}
+      dst: {range: Grant}
+  HeldBy:
+    is_a: Edge
+    description: A grant is held by an org (RePORTER awardee organization).
+    slots: [country]
+    unique_keys:
+      edge_key:
+        unique_key_slots: [src, dst, country, primary_knowledge_source, method]
+    slot_usage:
+      src: {range: Grant}
+      dst: {range: Org}
+      country:
+        description: "Country of the organization (ROR's, else the heuristic)."
+      method:
+        description: "How the org was matched: ror | heuristic."
+  Mentions:
+    is_a: Edge
+    description: A paper's full text mentions a dataset identifier (#86).
+    exact_mappings: [biolink:mentions]
+    slots: [relation, sections]
+    slot_usage:
+      src: {range: Paper}
+      dst: {range: Dataset}
+      method:
+        description: "Labeling method, e.g. heuristic-v1."
+  HostedBy:
+    is_a: Edge
+    description: A dataset is hosted by a resource.
+    related_mappings: [biolink:available_from]
+    slot_usage:
+      src: {range: Dataset}
+      dst: {range: Resource}
+  DatasetFundedBy:
+    is_a: Edge
+    description: >-
+      A dataset was funded by a grant. Same predicate as funded_by, for dataset ->
+      grant, from any route. Today only derived (cfde-atlas:inferred, deposit_paper-v1):
+      a paper that deposits the dataset (mentions, relation deposit) acknowledges the
+      grant (funded_by). Asserted routes (C2M2, DCC APIs, DataCite) land here too.
+    related_mappings: [schema:funding]
+    slot_usage:
+      src: {range: Dataset}
+      dst: {range: Grant}

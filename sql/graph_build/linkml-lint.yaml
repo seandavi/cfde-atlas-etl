@@ -1,0 +1,7 @@
+# linkml-lint config for cfde_graph.linkml.yaml. canonical_prefixes is off because the
+# node_id prefixes (pmid, person, org, ...) are the graph's own id scheme, not the
+# registered prefixes that share those names.
+extends: recommended
+rules:
+  canonical_prefixes:
+    level: disabled

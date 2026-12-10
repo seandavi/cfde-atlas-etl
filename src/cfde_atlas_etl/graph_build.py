@@ -2,7 +2,8 @@
 
 DuckDB reads Postgres (raw.* / analytics.*, attached read-only) and runs the SQL under
 sql/graph_build/ in a fixed order: _macros.sql, shared/*.sql (sorted), then one file per
-node kind and per edge kind in spec.yaml order. Each kind lands as one parquet file:
+node kind and per edge kind in the order of the LinkML schema
+(cfde_graph.linkml.yaml). Each kind lands as one parquet file:
 
     <GRAPH_OUT_DIR>/<YYYY-MM-DD>/nodes/<kind>.parquet
     <GRAPH_OUT_DIR>/<YYYY-MM-DD>/edges/<kind>.parquet
@@ -42,24 +43,71 @@ def out_root() -> Path:
     return Path(os.environ.get("GRAPH_OUT_DIR") or DEFAULT_OUT_DIR)
 
 
+SCHEMA = "cfde_graph.linkml.yaml"
+# LinkML range -> DuckDB type; enums and node classes (node_id references) are VARCHAR.
+TYPES: dict[str, str] = {
+    "string": "VARCHAR",
+    "integer": "INTEGER",
+    "boolean": "BOOLEAN",
+    "datetime": "TIMESTAMP WITH TIME ZONE",
+    "json": "JSON",
+}
+BASES = {"nodes": "Node", "edges": "Edge"}
+PROVENANCE_KEY = ["primary_knowledge_source", "method"]
+EDGE_KEY = ["src", "dst", *PROVENANCE_KEY]
+
+
+def _kind(cls: str) -> str:
+    """LinkML class name -> kind (PiOf -> pi_of)."""
+    return re.sub(r"(?<!^)(?=[A-Z])", "_", cls).lower()
+
+
 def load_spec(sql_dir: Path = SQL_DIR) -> dict[str, Any]:
-    """spec.yaml with each kind's full column list ([name, type, description]) and key."""
-    raw = yaml.safe_load((sql_dir / "spec.yaml").read_text())
-    c = raw["common"]
+    """The LinkML schema, read as plain YAML, as each kind's columns ([name, type,
+    description]), key, enum columns and (edges) endpoint kinds."""
+    raw = yaml.safe_load((sql_dir / SCHEMA).read_text())
+    classes, slots, enums = raw["classes"], raw["slots"], raw.get("enums") or {}
     spec: dict[str, Any] = {"nodes": {}, "edges": {}}
-    for kind, k in raw["nodes"].items():
-        cols = c["node_columns"] + k["columns"] + c["node_provenance"]
-        spec["nodes"][kind] = {**k, "columns": cols, "key": ["node_id"]}
-    for kind, k in raw["edges"].items():
-        cols = c["edge_columns"] + k["columns"] + c["edge_provenance"]
-        spec["edges"][kind] = {**k, "columns": cols, "key": k.get("key", ["src", "dst", "source"])}
-    for group in GROUPS:
-        for kind, k in spec[group].items():
-            if bad := [c for c in k["columns"] if len(c) != 3]:
-                raise ValueError(
-                    f"spec {group}/{kind}: columns must be [name, type, description]: {bad}"
-                )
+    for group, base in BASES.items():
+        b = classes[base]
+        mixin_slots = [s for m in b.get("mixins", []) for s in classes[m]["slots"]]
+        for name, c in classes.items():
+            if c.get("is_a") != base:
+                continue
+            # slot_usage: the class's own, then the base's, then the mixins'
+            usage = [c, b, *(classes[m] for m in b.get("mixins", []))]
+            cols, kind_enums = [], {}
+            for s in b["slots"] + c.get("slots", []) + mixin_slots:
+                over = next((u["slot_usage"][s] for u in usage if s in u.get("slot_usage", {})), {})
+                d = {**slots[s], **over}
+                rng: str = d.get("range") or raw.get("default_range") or "string"
+                if rng in enums:
+                    kind_enums[s] = list(enums[rng]["permissible_values"])
+                    t = "VARCHAR"
+                else:
+                    t = "VARCHAR" if rng in classes else TYPES[rng]
+                cols.append([s, t + "[]" if d.get("multivalued") else t, d["description"].strip()])
+            k: dict[str, Any] = {
+                "description": c["description"].strip(),
+                "columns": cols,
+                "enums": kind_enums,
+            }
+            if group == "nodes":
+                k["id"] = c["annotations"]["id_scheme"]
+                k["key"] = ["node_id"]
+            else:
+                su = c.get("slot_usage", {})
+                k["src"], k["dst"] = _kind(su["src"]["range"]), _kind(su["dst"]["range"])
+                uk = c.get("unique_keys", {}).get("edge_key", {})
+                k["key"] = uk.get("unique_key_slots", EDGE_KEY)
+            spec[group][_kind(name)] = k
     return spec
+
+
+def edge_id_sql(kind: str, key: list[str]) -> str:
+    """md5 over the kind and the edge key: stable across builds while the key is."""
+    parts = ", ".join(f"coalesce(CAST(\"{c}\" AS VARCHAR), '')" for c in key)
+    return f"md5(concat_ws('|', '{kind}', {parts}))"
 
 
 def run_sql(
@@ -72,7 +120,10 @@ def run_sql(
     for group, prefix in GROUPS.items():
         for kind, k in spec[group].items():
             path = sql_dir / group / f"{kind}.sql"
-            con.execute(f"CREATE OR REPLACE TABLE {prefix}_{kind} AS {path.read_text()}")
+            sql = path.read_text()
+            if group == "edges":  # edge_id comes from the key, so derived edges can cite it
+                sql = f"SELECT {edge_id_sql(kind, k['key'])} AS edge_id, * FROM ({sql})"
+            con.execute(f"CREATE OR REPLACE TABLE {prefix}_{kind} AS {sql}")
             got = [r[0] for r in con.execute(f"DESCRIBE {prefix}_{kind}").fetchall()]
             want = [c[0] for c in k["columns"]]
             if sorted(got) != sorted(want):
@@ -119,6 +170,13 @@ def check(build: Path, spec: dict[str, Any]) -> list[str]:
                 errors.append(f"{group}/{kind}: {n - distinct} duplicate keys on ({key})")
             if nulls:
                 errors.append(f"{group}/{kind}: {nulls} rows with a null id")
+            for col, values in k["enums"].items():
+                vals = ", ".join(_lit(v) for v in values)
+                (bad,) = con.execute(
+                    f"SELECT count(*) FROM {group}_{kind} WHERE {col} IS NULL OR {col} NOT IN ({vals})"
+                ).fetchone() or (0,)
+                if bad:
+                    errors.append(f"{group}/{kind}: {bad} rows whose {col} is not one of {values}")
     if errors:
         return errors
     nodes = " UNION ALL ".join(f"SELECT node_id FROM nodes_{kind}" for kind in spec["nodes"])
@@ -213,21 +271,39 @@ this README is rewritten on every build. Latest build: **{m["build"]}** (git
 <this dir>/latest -> <YYYY-MM-DD>              newest build that passed its checks
 ```
 
-Every build is checked before `latest` moves: columns and types match the spec below,
-node ids are unique (within and across kinds), edge keys are unique, and every edge
-endpoint exists as a node of the declared kind.
+Every build is checked before `latest` moves: columns and types match the schema below
+(LinkML, `sql/graph_build/cfde_graph.linkml.yaml` in the repo), node ids are unique
+(within and across kinds), edge keys are unique, `knowledge_level` and `agent_type`
+hold Biolink enum values, and every edge endpoint exists as a node of the declared kind.
 
 ## IDs and provenance
 
 `node_id` is a namespaced string, so ids never collide across kinds. Edges point at node
 ids through `src` and `dst`. Every node carries `source` (list of sources it was seen
-in) and `as_of` (latest `fetched_at` of those rows). Edge files keep **one row per
-source** (`source` is a single value), so the same `src -> dst` link can appear once
-per source: use `SELECT DISTINCT src, dst` (or group by the edge key minus `source`)
-when you want one row per link. Some edges also carry `method` (how a match or label
-was made).
+in) and `as_of` (latest `fetched_at` of those rows).
 
-Sources: `reporter` (RePORTER CFDE projects and their publications,
+Edges carry Biolink-style provenance, so two routes to the same link stay separate
+rows that can be compared (which route finds what, where they agree):
+
+- `primary_knowledge_source`: who asserts the edge (`nih:reporter`, `nih:icite`,
+  `epmc`, `cfde-atlas:dataset_mentions`, or `cfde-atlas:inferred` for derived edges).
+- `knowledge_level`: `knowledge_assertion` (the source states it), `prediction` (a
+  matcher or heuristic made it: ROR/heuristic org matches, dataset mention labels), or
+  `logical_entailment` (the build derived it from other edges).
+- `agent_type`: `automated_agent`, `text_mining_agent`, ... (Biolink's enum).
+- `method` (how a match, label or derivation was made), `as_of`, and `evidence` (JSON:
+  sentence, raw field or path, when available).
+- `edge_id`: md5 of the kind and the edge key (src, dst, any kind-specific key columns,
+  `primary_knowledge_source`, `method`), stable across builds.
+- Derived edges are rows of their own, never merged into asserted ones, and list the
+  `edge_id`s they rest on in `derived_from`.
+
+Edge files keep **one row per source and method**, so the same `src -> dst` link can
+appear several times: use `SELECT DISTINCT src, dst` (or group by the edge key minus
+`primary_knowledge_source` and `method`) when you want one row per link, and filter on
+`knowledge_level` to keep or drop derived edges.
+
+Node sources: `reporter` (RePORTER CFDE projects and their publications,
 analytics.publications), `reporter_citing` (RePORTER projects/publications behind
 citing papers), `icite` / `icite_citing` (iCite records and citations), `epmc` (Europe
 PMC records), `pubsearch` (Europe PMC search hits), `dataset_mentions` (dataset ids in
@@ -348,9 +424,12 @@ def parity(database_url: str, build: Path | None = None) -> list[dict[str, Any]]
     rows = []
     for group in GROUPS:
         for kind, k in spec[group].items():
-            link = ", ".join(c for c in k["key"] if c != "source")
+            # one row per link, across sources; graph.edges has no derived edges
+            link = ", ".join(c for c in k["key"] if c not in PROVENANCE_KEY)
+            where = "knowledge_level <> 'logical_entailment'" if group == "edges" else "true"
             n, links = con.execute(
-                f"SELECT count(*), count(DISTINCT ({link})) FROM '{build / group / kind}.parquet'"
+                f"SELECT count(*), count(DISTINCT ({link})) FILTER ({where}) "
+                f"FROM '{build / group / kind}.parquet'"
             ).fetchone() or (0, 0)
             p = int(pg.get(f"{group}:{kind}", 0))
             rows.append(

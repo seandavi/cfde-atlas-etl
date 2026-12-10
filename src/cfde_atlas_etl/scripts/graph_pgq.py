@@ -49,6 +49,13 @@ CREATE OR REPLACE TABLE held_by AS
 CREATE OR REPLACE TABLE mentions AS
     SELECT DISTINCT src, dst, relation FROM '{d}/edges/mentions.parquet';
 CREATE OR REPLACE TABLE hosted_by AS SELECT DISTINCT src, dst FROM '{d}/edges/hosted_by.parquet';
+CREATE OR REPLACE TABLE dataset_funded_by AS
+    SELECT DISTINCT src, dst FROM '{d}/edges/dataset_funded_by.parquet';
+-- Every edge row with its provenance (not deduped), for route comparisons.
+CREATE OR REPLACE TABLE edge_routes AS
+    SELECT regexp_extract(filename, '([^/]+)\.parquet$', 1) AS kind, edge_id, src, dst,
+           primary_knowledge_source, knowledge_level, agent_type, method
+    FROM read_parquet('{d}/edges/*.parquet', filename = true, union_by_name = true);
 """
 
 GRAPH_SQL = """
@@ -72,7 +79,9 @@ EDGE TABLES (
     mentions   SOURCE KEY (src) REFERENCES paper (node_id)
                DESTINATION KEY (dst) REFERENCES dataset (node_id),
     hosted_by  SOURCE KEY (src) REFERENCES dataset (node_id)
-               DESTINATION KEY (dst) REFERENCES resource (node_id)
+               DESTINATION KEY (dst) REFERENCES resource (node_id),
+    dataset_funded_by SOURCE KEY (src) REFERENCES dataset (node_id)
+               DESTINATION KEY (dst) REFERENCES grant_ (node_id)
 );
 """
 
