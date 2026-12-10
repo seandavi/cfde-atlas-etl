@@ -1,3 +1,4 @@
+WITH n AS (
 SELECT node_id, first(label ORDER BY label) AS label, list_sort(list_distinct(flatten(list(source)))) AS source,
        max(as_of) AS as_of
 FROM (
@@ -16,5 +17,16 @@ FROM (
     -- programs named by portal-curated publication lists (#116)
     SELECT 'resource:' || resource, resource, list(DISTINCT source), max(fetched_at)
     FROM portal_uses GROUP BY resource
+    UNION ALL
+    -- the program and center registry (#130)
+    SELECT node_id, label, ['cfde_programs'], registry_as_of() FROM registry_resource
 )
 GROUP BY node_id
+)
+-- the registry's name and attributes win over the slug labels of the other sources (#130)
+SELECT n.node_id, coalesce(r.label, n.label) AS label,
+       coalesce(r.resource_type,
+                CASE WHEN n.node_id IN ('resource:dbgap', 'resource:geo', 'resource:bioproject',
+                                        'resource:sra') THEN 'repository' END) AS resource_type,
+       r.program, r.homepage, r.drc_asset_types, r.drc_assets, n.source, n.as_of
+FROM n LEFT JOIN registry_resource r USING (node_id)

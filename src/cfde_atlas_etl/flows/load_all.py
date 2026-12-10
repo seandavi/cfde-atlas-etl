@@ -29,6 +29,7 @@ from functools import partial
 from typing import Any
 
 from cfde_atlas_etl.flows.c2m2 import load_c2m2
+from cfde_atlas_etl.flows.cfde_programs import cfde_programs
 from cfde_atlas_etl.flows.citing_grant_details import load_citing_grant_details
 from cfde_atlas_etl.flows.citing_grants import load_citing_grants
 from cfde_atlas_etl.flows.citing_publications import load_citing_publications
@@ -162,6 +163,9 @@ async def load_all() -> dict[str, Any]:
     # Portal-curated publication lists (IMPC, LINCS, Workbench, HuBMAP, Kids First) (#116).
     name, ppub = await _safe("portal_publications", portal_publications)
     results[name] = ppub
+    # CFDE program/center registry vs cfde.cloud (warns on drift) -> staged files (#130).
+    name, reg = await _safe("cfde_programs", cfde_programs)
+    results[name] = reg
     # ROR matching reads graph.v_* (live views), so it can run before the rebuild (#89).
     name, ror = await _safe("ror_match", ror_match)
     results[name] = ror

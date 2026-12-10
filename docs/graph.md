@@ -134,7 +134,7 @@ transaction (spec descriptions become column comments) and recreates the
 | paper | `pmid:<pmid>` (else `epmc:<source>:<id>`) | `analytics.publications`, `raw.icite_citing_pubs`, `raw.epmc_papers`, `analytics.pubsearch_current`, [portal publication lists](#portal-curated-publication-lists-116) | `pub_year`, `cfde_awardee`, `sources` |
 | grant | `grant:<core project number>` | `raw.reporter_projects` (CFDE), `raw.reporter_citing_projects`, grant ids on Europe PMC records, C2M2 projects, the 4DN API | `cfde`, `activity_code`, `agency_code`, `organization`, `org_country`, `fiscal_year`, `cfde_data_producer` |
 | dataset | `dataset:<identifier>` (`doi:…`, `mw:ST…`, `lincs:LDG-…`, `exrna:…`, `4dn:…`, `gtex:…`, `geo:GSE…`, `dbgap:phs…`, `bioproject:PRJ…`, `sra:SRP…`) | `raw.dataset_mentions`, every dataset-grade C2M2 collection (not GlyGen, IDG, Kids First, HMP), the 4DN API's sets, experiments and GEO/SRA/ENCODE records, CFDE programs' [repository datasets](#repository-datasets-114), every Metabolomics Workbench study and project and every SPARC dataset ([#98, #99](#metabolomics-workbench-and-sparc-deposit-records-98-99)) | `identifier`, `resource`, `in_c2m2`, `c2m2_dcc_id` |
-| resource | `resource:<slug>` | `raw.dataset_mentions`; repositories (`dbgap`, `geo`, `bioproject`, `sra`) and CFDE programs (C2M2 DCC slug: `gtex`, `kidsfirst`, …) from repository datasets; programs named by [portal publication lists](#portal-curated-publication-lists-116) (`impc`, `bridge2ai`, `smaht`, `udn`, `h3africa`, …) | — |
+| resource | `resource:<slug>` | the [program and center registry](#cfde-program-and-center-registry-130) (19 programs, Bridge2AI's `cm4ai` / `b2ai_voice`, 5 centers); `raw.dataset_mentions`; repositories (`dbgap`, `geo`, `bioproject`, `sra`) and CFDE programs (C2M2 DCC slug: `gtex`, `kidsfirst`, …) from repository datasets; programs named by [portal publication lists](#portal-curated-publication-lists-116) (`bridge2ai`, `smaht`, `udn`, `h3africa`, …) | `resource_type`, `program`, `homepage`, `drc_asset_types`, `drc_assets` |
 | person | `person:orcid:<ORCID>` when the author or contributor record has one, else `person:name:<last name> <first initial>` | authors (iCite, Europe PMC), RePORTER PIs, dbGaP requesters (name-keyed), dataset contributors | `orcid`, `method` (orcid \| name) |
 | org | `org:ror:<id>` when ROR chose a match, else `org:<lower-cased name>` | author affiliations, RePORTER organizations, dbGaP requester institutions, `raw.ror_affiliation_match` (else the dbGaP run's own ROR matches) | `ror_id`, `country` |
 
@@ -158,6 +158,7 @@ transaction (spec descriptions become column comments) and recreates the
 | derived_from | dataset → dataset | HuBMAP / SenNet processing provenance (`evidence.creation_action`); SPARC `IsDerivedFrom` |
 | uses | paper → resource | `consortium`; a program's curated publication list includes the paper ([#116](#portal-curated-publication-lists-116)) |
 | requested_access | person → dataset (dbGaP study) | `project_title`, `approval_date`, `request_status`, `organization`, `dbgap_version`; one row per published request ([dbGaP requesters](#dbgap-approved-requesters-115)) |
+| resource_funded_by | resource (program, center) → grant | the registry's grants, `evidence.role` dcc \| cfde_engagement \| center ([#130](#cfde-program-and-center-registry-130)) |
 
 ## Repository datasets (#114)
 
@@ -403,6 +404,32 @@ What the records hold (2026-12-10):
 
 Not done: SPARC version DOIs (Pennsieve mints one per version; older ones mentioned in
 papers don't join the dataset node) and Pennsieve download metrics.
+
+## CFDE program and center registry (#130)
+
+`src/cfde_atlas_etl/cfde_programs.yaml` is the one list of CFDE-partnered programs: the 19 on
+[cfde.cloud/info/dcc](https://cfde.cloud/info/dcc) (checked 2026-12-10) and the 5 centers on
+[cfde.cloud/info/centers](https://cfde.cloud/info/centers) (DRC, KC, CWIC, TC, ICC; the sixth
+"center", the DCCs, are the programs). Per program: the `resource:<id>` node (the C2M2 DCC
+slug where there is one, so existing ids stay), CFDE Workbench name, C2M2 slugs, portals
+(KOMP2's is the IMPC portal), grants (`dcc`, `cfde_engagement`) and name variants. The graph,
+`program_users` (its ids must be registry ids), `experiments/reuse` and
+`scripts/stage_repo_datasets.py` (program grant sets) read it. A2CPS, NPH and SMaHT are new:
+none has C2M2 or DRC assets yet; their repository datasets appear after the next
+`stage_repo_datasets` run.
+
+`flows.cfde_programs` (in `load_all`) stages the registry with the Workbench's
+`current_dccs.tsv` / `current_centers.tsv` and the RePORTER records of the registry grants
+(source `cfde_programs`), and warns when the two pages list programs or centers the registry
+doesn't have, or drop ones it does (`meta.drift` in the manifest).
+
+Resource columns: `resource_type` (program \| program_component \| center \| repository),
+`program`, `homepage`, and the [integration matrix](https://cfde.cloud/data/matrix):
+`drc_asset_types` (asset types with at least one live asset in `analytics.drc_dcc_assets`,
+which reproduces the matrix's filled cells) and `drc_assets` (counts per type).
+`resource_funded_by` (44 edges: 29 dcc, 10 cfde_engagement, 5 center) lets papers and tools
+attribute to a center or program through the grants they acknowledge (`funded_by`): e.g. 29
+papers acknowledge the DRC's grant, 12 the ICC's, 30 A2CPS's data center, 12 SMaHT's.
 
 ## Size (2026-12-08)
 

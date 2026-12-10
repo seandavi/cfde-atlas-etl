@@ -10,6 +10,7 @@ from typing import Literal
 import yaml
 from pydantic import BaseModel, ConfigDict
 
+from cfde_atlas_etl.cfde_programs import load_registry
 from cfde_atlas_etl.sources.epmc import build_query
 
 PROGRAMS_YAML = Path(__file__).with_name("programs.yaml")
@@ -94,4 +95,8 @@ def load_programs(path: Path = PROGRAMS_YAML) -> list[Program]:
     ids = [p.id for p in programs]
     if len(ids) != len(set(ids)):
         raise ValueError(f"duplicate program ids in {path}")
+    # ids and resource slugs are the CFDE program registry's (#130)
+    known = load_registry().resource_ids()
+    if unknown := sorted({*ids, *(p.resource for p in programs if p.resource)} - known):
+        raise ValueError(f"{path}: not in cfde_programs.yaml: {unknown}")
     return programs

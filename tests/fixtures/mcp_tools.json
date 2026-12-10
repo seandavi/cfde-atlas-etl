@@ -167,7 +167,8 @@
                   "attributed_to",
                   "created",
                   "derived_from",
-                  "requested_access"
+                  "requested_access",
+                  "resource_funded_by"
                 ],
                 "type": "string"
               },
@@ -230,7 +231,8 @@
                   "attributed_to",
                   "created",
                   "derived_from",
-                  "requested_access"
+                  "requested_access",
+                  "resource_funded_by"
                 ],
                 "type": "string"
               },
