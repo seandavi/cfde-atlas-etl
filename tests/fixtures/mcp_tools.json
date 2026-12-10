@@ -160,7 +160,10 @@
                   "pi_of",
                   "held_by",
                   "mentions",
-                  "hosted_by"
+                  "hosted_by",
+                  "dataset_funded_by",
+                  "same_as",
+                  "part_of"
                 ],
                 "type": "string"
               },
@@ -216,7 +219,10 @@
                   "pi_of",
                   "held_by",
                   "mentions",
-                  "hosted_by"
+                  "hosted_by",
+                  "dataset_funded_by",
+                  "same_as",
+                  "part_of"
                 ],
                 "type": "string"
               },
