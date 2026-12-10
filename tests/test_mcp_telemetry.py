@@ -50,11 +50,12 @@ def test_tool_call_span(monkeypatch: Any) -> None:
     spans = [s for s in exporter.get_finished_spans() if s.name == "tools/call run_query"]
     assert len(spans) == 1
     span = spans[0]
-    a = dict(span.attributes or {})
+    a: dict[str, Any] = dict(span.attributes or {})
     assert a["gen_ai.tool.name"] == "run_query"
     assert json.loads(a["gen_ai.tool.call.arguments"]) == {"sql": "SELECT 1", "limit": 2}
     assert a["cfde.server"] == "cfde-atlas"
     assert a["cfde.client.name"] == "test-agent" and a["cfde.client.version"] == "1.2"
     assert a["cfde.result.row_count"] == 2 and a["cfde.result.truncated"] is True
-    assert format(span.context.trace_id, "032x") == TRACE_ID  # joined the caller's trace
+    ctx = span.get_span_context()
+    assert ctx is not None and format(ctx.trace_id, "032x") == TRACE_ID  # joined the caller's trace
     assert span.resource.attributes["service.name"] == "cfde-atlas-mcp"
