@@ -1,5 +1,7 @@
 -- CoC Q3: who deposits? Per resource, distinct last-author people, orgs and countries
 -- among papers whose mention of a dataset reads as a deposit.
+-- Relations come from ONE label method (graph_pgq `mentions`: --label-method, default the
+-- reuse classifier clef-flash-v1, heuristic-v1 only where it has no row) plus asserted links.
 SELECT resource,
        count(DISTINCT paper)   AS deposit_papers,
        count(DISTINCT person)  AS last_authors,

@@ -7,6 +7,8 @@
 --                paper affiliations (same org node)
 --   loose        strict, or same_as links the requester to the ORCID author with
 --                n_orcids = 1 or a prediction row (coauthor / institution overlap) agreeing
+-- Relations come from ONE label method (graph_pgq `mentions`: --label-method, default the
+-- reuse classifier clef-flash-v1, heuristic-v1 only where it has no row) plus asserted links.
 WITH prog AS (
     SELECT DISTINCT src AS dataset, replace(dst, 'resource:', '') AS program
     FROM edge_routes WHERE kind = 'attributed_to'

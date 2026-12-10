@@ -26,7 +26,7 @@ and graph rows carry no text (#106), only the model's labels, probabilities and 
 - **Model**: Cloudflare Clef Flash (`@cf/cloudflare/clef-flash`) on the Workers AI run endpoint
   through AI Gateway `default` (`cf-aig-gateway-id: default`; the gateway's compat endpoint
   drops Clef answers). Token: GCP Secret Manager `cdsci-cloudflare-workers-ai-token`
-  (project cdsci-infra), read from `CF_WORKERS_AI_TOKEN`. Clef Flash was good enough on the
+  (project cdsci-infra), from `CF_WORKERS_AI_TOKEN` or gcloud. Clef Flash was good enough on the
   sample (below), so the larger Clef was not tried.
 - **Seam**: `flows/reuse_classifier.py:classify(client, request) -> labels + probabilities`.
   Swapping the model means changing that function and `MODEL` / `METHOD`.
@@ -300,10 +300,24 @@ Reading the tables:
 
 Attribution was asked for 4,245 dataset pairs; 1,563 scored >= 0.5.
 
-Side effect: `dataset_funded_by` (`deposit_paper-v1`) derives from any `mentions` row with
-relation `deposit`, so the classifier's deposits add 1,473 inferred dataset → grant rows
-(27,928 → 29,401 edges). The `sql/graph/0*.sql` queries that filter `relation IN ('reuse',
-'mixed')` now count classifier rows too.
+### One label method
+
+Heuristic and classifier rows sit side by side in `mentions`, so anything that counts relations
+picks ONE label method: the classifier (`clef-flash-v1`) where it has a row for the pair,
+`heuristic-v1` only where it has none, plus the asserted links (repository paper links, DCC
+records, 4DN). Unlabeled routes (regex-v1, Europe PMC, Data Citation Corpus) only say a pair
+exists. The rule lives in two places that a test keeps in step:
+
+- the build's `labeled_mentions()` (`shared/55_reuse_classifier.sql`, `label_method()`), which
+  `dataset_funded_by` (`deposit_paper-v1`) derives from;
+- `scripts/graph_pgq.py`'s `mentions` / `mention_label` tables (`--label-method`, default
+  `clef-flash-v1`), which every `sql/graph/*.sql` query reads (02, 03, 05, 08 count relations).
+
+Inferred dataset → grant rows (`cfde-atlas:inferred`): 14,421 with heuristic-v1 alone (main
+before #136), 15,894 when both methods fed the derivation, **15,521** with one method (+1,100
+over main). Query 02 (outside reuse), reuse papers per resource: metabolomics 253 → 178 and
+4DN 205 → 197 once heuristic rows no longer add to classifier rows; `--label-method
+heuristic-v1` gives 179 and 100.
 
 ## Cost
 
@@ -330,17 +344,29 @@ unchanged, so a weekly run only pays for new pairs.
 - **Resource use, not data**: KOMP2 mice, alleles and ES cells were labeled reuse_analysis
   by hand; the rubric is about data, so whether material use counts is a program decision.
 
+## Open questions (for the program office)
+
+1. **Human re-label.** The 217 hand labels were made by an AI agent. A person should re-label
+   a random subset (say 50, across strata) and we report agreement before these numbers go
+   into a PO / Council of Councils report.
+2. **Consortium-lab GEO deposits.** Is an on-topic study by a program-funded consortium lab,
+   deposited only in GEO (4DN, SCGE, SPARC), "program data"? Those pairs are labeled
+   "unsure"; the classifier scores them below 0.5 (not program data).
+
 ## Running it
 
 ```bash
 set -a; . .env; set +a
-export CF_WORKERS_AI_TOKEN=$(gcloud secrets versions access latest \
-    --secret=cdsci-cloudflare-workers-ai-token --project=cdsci-infra)
 uv run python -m cfde_atlas_etl.graph_build build          # the pairs come from the latest build
 uv run python -m cfde_atlas_etl.flows.reuse_classifier     # stages reuse_classifier
 uv run python -m cfde_atlas_etl.graph_build build          # picks the predictions up
 uv run python experiments/reuse/classifier_eval.py         # the tables above
 ```
 
-The classifier reads the previous build's edges, so new mention pairs get a prediction one
-build later. Bump `METHOD` whenever the questions, the state or the model change.
+Weekly, `flows.load_all` does the same: `graph_files(load=False)` → `reuse_classifier` →
+`graph_files`, so new pairs get labels the same week. Only pairs whose request changed are
+sent (a typical week costs cents). A classifier failure (or more than 5% failed pairs) stages
+nothing and does not fail `load_all`; the final build uses the last staged run. Credentials:
+`CF_WORKERS_AI_TOKEN`, else `gcloud secrets ... cdsci-cloudflare-workers-ai-token`; the
+account is `CLOUDFLARE_ACCOUNT_ID` or the token's own. Bump `METHOD` (and `label_method()`,
+`graph_pgq.LABEL_METHOD`) whenever the questions, the state or the model change.

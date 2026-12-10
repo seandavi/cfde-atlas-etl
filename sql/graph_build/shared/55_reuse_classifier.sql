@@ -37,3 +37,17 @@ CREATE OR REPLACE MACRO reuse_pred_edges(k) AS TABLE
                     attribution_route: attribution_route}) AS evidence,
            NULL::VARCHAR[] AS derived_from
     FROM reuse_pred WHERE kind = k;
+
+-- ONE label method for anything that counts relations (#136): the classifier where it has a row
+-- for the pair, heuristic-v1 only where it has none; asserted links (repository paper links,
+-- DCC records, 4DN) always count. Change label_method() to compare methods; never union them.
+-- Table macro: e_mentions is built after shared/. scripts/graph_pgq.py applies the same rule.
+CREATE OR REPLACE MACRO label_method() AS 'clef-flash-v1';
+CREATE OR REPLACE MACRO labeled_mentions() AS TABLE
+    SELECT * FROM e_mentions WHERE knowledge_level = 'knowledge_assertion'
+    UNION ALL
+    SELECT * FROM e_mentions WHERE method = label_method()
+    UNION ALL
+    SELECT * FROM e_mentions h
+    WHERE h.method = 'heuristic-v1' AND NOT EXISTS (
+        SELECT 1 FROM e_mentions c WHERE c.method = label_method() AND c.src = h.src AND c.dst = h.dst);

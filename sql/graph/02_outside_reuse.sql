@@ -7,6 +7,8 @@
 -- name belongs to exactly one ORCID (orcid_author_record, n_orcids = 1).
 -- Each GRAPH_TABLE goes into its own temp table: duckpgq 1.3 hits an internal
 -- assertion when one statement holds several GRAPH_TABLE CTEs.
+-- Relations come from ONE label method (graph_pgq `mentions`: --label-method, default the
+-- reuse classifier clef-flash-v1, heuristic-v1 only where it has no row) plus asserted links.
 CREATE OR REPLACE TEMP TABLE reuse AS
 SELECT * FROM GRAPH_TABLE (cfde
     MATCH (r:paper)-[m:mentions WHERE m.relation IN ('reuse', 'mixed')]->(d:dataset)

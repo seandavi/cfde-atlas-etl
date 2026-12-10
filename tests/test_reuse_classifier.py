@@ -111,3 +111,22 @@ def test_build_thresholds_relation(tmp_path: Path) -> None:
     con.execute(sql.replace("{{staged?:reuse_classifier}}", str(run)))
     got = dict(con.sql("SELECT src, relation FROM reuse_pred_edges('dataset')").fetchall())
     assert got == {"a": "deposit", "b": "reuse", "c": "reference", "d": "unclear"}
+
+
+def test_labeled_mentions_picks_one_method() -> None:
+    from cfde_atlas_etl.scripts import graph_pgq
+
+    sql = (gb.SQL_DIR / "shared" / "55_reuse_classifier.sql").read_text()
+    assert f"'{rc.METHOD}'" in sql and graph_pgq.LABEL_METHOD == rc.METHOD
+    con = duckdb.connect()
+    macros = sql[sql.index("CREATE OR REPLACE MACRO label_method") :]  # no staged run needed
+    con.execute(macros)
+    con.execute("""CREATE TABLE e_mentions AS SELECT * FROM (VALUES
+        ('p1', 'd1', 'deposit', 'heuristic-v1', 'prediction'),
+        ('p1', 'd1', 'reuse', 'clef-flash-v1', 'prediction'),
+        ('p2', 'd1', 'deposit', 'heuristic-v1', 'prediction'),
+        ('p3', 'd1', 'deposit', NULL, 'knowledge_assertion'),
+        ('p4', 'd1', NULL, 'regex-v1', 'prediction')
+    ) t(src, dst, relation, method, knowledge_level)""")
+    got = sorted(con.sql("SELECT src, relation FROM labeled_mentions()").fetchall())
+    assert got == [("p1", "reuse"), ("p2", "deposit"), ("p3", "deposit")]

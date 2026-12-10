@@ -87,7 +87,8 @@ one source (`nih:reporter`), so `funded_by` has one RePORTER row per link.
 Derived edges are materialized as rows of their own, never merged into asserted ones.
 The one derived kind so far is **`dataset_funded_by`** (dataset -> grant,
 `cfde-atlas:inferred`, `logical_entailment`, method `deposit_paper-v1`): a paper that
-deposits the dataset (`mentions`, relation `deposit`) acknowledges the grant
+deposits the dataset (`mentions`, relation `deposit`: asserted links and one label method,
+see [#136](#reuse-classifier-136)) acknowledges the grant
 (`funded_by`, any source). One row per (dataset, grant); `derived_from` lists every
 supporting `mentions` and `funded_by` edge id, `evidence` the path and papers. Asserted
 dataset -> grant routes land in the same kind with their own `primary_knowledge_source`
@@ -590,7 +591,11 @@ method `clef-flash-v1`, with `use_type`, `use_type_probability`, `relation` (the
 when its summed probability is >= 0.6, else `unclear`), `relation_probability` and
 `attribution_probability`. Rubric, evaluation (coarse accuracy 0.90, 0.98 above the
 threshold, on 217 hand-labeled pairs), failure modes and cost ($1.38 per full run):
-[docs/reuse/classifier.md](reuse/classifier.md).
+[docs/reuse/classifier.md](reuse/classifier.md). Counting relations uses ONE label method:
+the classifier where it has a row for the pair, heuristic-v1 only where it has none, plus
+asserted links (`labeled_mentions()` in the build, which `dataset_funded_by` derives from;
+`graph_pgq --label-method` for `sql/graph/`). `load_all` runs it between a files-only build and
+the final build (`graph_files(load=False)` → `reuse_classifier` → `graph_files`).
 
 ## Size (2026-12-08)
 

@@ -23,8 +23,8 @@ text the published edges leave out (#106). Output: `staging.stage("reuse_classif
 A pair whose input (sha256 of the model request) is unchanged since the last run reuses the
 last answer, so a weekly run only pays for new pairs.
 
-    export CF_WORKERS_AI_TOKEN=$(gcloud secrets versions access latest \
-        --secret=cdsci-cloudflare-workers-ai-token --project=cdsci-infra)
+    # token: CF_WORKERS_AI_TOKEN, else gcloud secret cdsci-cloudflare-workers-ai-token
+    # (cdsci-infra); account: CLOUDFLARE_ACCOUNT_ID, else the token's account. In load_all.
     uv run python -m cfde_atlas_etl.flows.reuse_classifier            # all pairs
     uv run python -m cfde_atlas_etl.flows.reuse_classifier --limit 50 # a trial
 """
@@ -37,6 +37,7 @@ import hashlib
 import json
 import logging
 import os
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -49,6 +50,7 @@ from cfde_atlas_etl.runlog import flow, retry
 logger = logging.getLogger(__name__)
 
 MODEL = "@cf/cloudflare/clef-flash"
+SECRET = "cdsci-cloudflare-workers-ai-token"
 METHOD = "clef-flash-v1"  # bump when the questions, the state or the model change
 PRICE_PER_M_INPUT = 0.038  # USD, Clef Flash on Workers AI (2026-12)
 CONCURRENCY = 8
@@ -168,9 +170,38 @@ def load_units(graph_dir: Path, database_url: str) -> list[dict[str, Any]]:
     return [dict(zip(cols, row, strict=True)) for row in rel.fetchall()]
 
 
+def _token() -> str:
+    """CF_WORKERS_AI_TOKEN, else the GCP Secret Manager source of truth (cdsci-infra)."""
+    if tok := os.environ.get("CF_WORKERS_AI_TOKEN"):
+        return tok
+    return subprocess.run(
+        [
+            "gcloud",
+            "secrets",
+            "versions",
+            "access",
+            "latest",
+            f"--secret={SECRET}",
+            "--project=cdsci-infra",
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+
+
 def _client() -> httpx.AsyncClient:
-    account = os.environ["CLOUDFLARE_ACCOUNT_ID"]
-    token = os.environ["CF_WORKERS_AI_TOKEN"]
+    token = _token()
+    account = os.environ.get("CLOUDFLARE_ACCOUNT_ID")
+    if not account:  # the token's own account (a Workers AI token sees exactly one)
+        r = httpx.get(
+            "https://api.cloudflare.com/client/v4/accounts",
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=30,
+        )
+        r.raise_for_status()
+        (acct,) = r.json()["result"]
+        account = acct["id"]
     return httpx.AsyncClient(
         base_url=f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/",
         headers={"Authorization": f"Bearer {token}", "cf-aig-gateway-id": "default"},
