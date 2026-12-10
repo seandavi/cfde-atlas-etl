@@ -12,13 +12,16 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import re
 from typing import Any
 
 import psycopg
-from prefect import flow, get_run_logger, task
 
 from cfde_atlas_etl.config import get_settings
+from cfde_atlas_etl.runlog import flow
+
+logger = logging.getLogger(__name__)
 
 INVENTORIED_SCHEMAS = ("analytics", "raw", "c2m2", "graph")
 
@@ -53,7 +56,6 @@ def section_for(qname: str) -> str | None:
     return None
 
 
-@task
 async def enumerate_relations() -> list[dict[str, Any]]:
     """Return every table / view / matview in the inventoried schemas."""
     settings = get_settings()
@@ -103,11 +105,9 @@ async def enumerate_relations() -> list[dict[str, Any]]:
     return out
 
 
-@task
 async def collect_stats(relations: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """For each relation, run COUNT(*) and (when present) MAX(data_refreshed_at)."""
     settings = get_settings()
-    logger = get_run_logger()
     out: list[dict[str, Any]] = []
     async with (
         await psycopg.AsyncConnection.connect(settings.database_url) as conn,
@@ -151,7 +151,6 @@ async def collect_stats(relations: list[dict[str, Any]]) -> list[dict[str, Any]]
     return out
 
 
-@task
 async def replace_inventory(stats: list[dict[str, Any]]) -> int:
     settings = get_settings()
     async with await psycopg.AsyncConnection.connect(settings.database_url) as conn:
@@ -171,9 +170,8 @@ async def replace_inventory(stats: list[dict[str, Any]]) -> int:
     return len(stats)
 
 
-@flow(name="refresh-data-inventory")
+@flow("refresh-data-inventory", tables=("analytics.data_inventory",))
 async def refresh_inventory() -> int:
-    logger = get_run_logger()
     rels = await enumerate_relations()
     logger.info("Inventorying %d relations", len(rels))
     stats = await collect_stats(rels)

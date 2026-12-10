@@ -98,8 +98,6 @@ def test_evidence_for() -> None:
 
 
 async def test_flow(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    from prefect.testing.utilities import prefect_test_harness
-
     hits = [
         ("111", "PMC1", 1, "Cavatica", "Methods"),
         ("111", "PMC1", 1, "Cavatica", "Methods"),  # MED + PMC record, same query
@@ -126,25 +124,24 @@ async def test_flow(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(flow_mod, "CACHE_DIR", tmp_path)
     monkeypatch.setattr(flow_mod, "PAUSE_SECONDS", 0)
 
-    with prefect_test_harness():
-        counts = await flow_mod.pubsearch_evidence("run-1")
-        assert counts == {
-            "papers": 2,
-            "fetched": 1,
-            "cached": 0,
-            "sentences_found": 1,
-            "no_match": 1,
-            "rows": 2,
-        }
-        assert (tmp_path / "PMC1.xml").read_text() == JATS
-        assert not (tmp_path / "PMC2.xml").exists()
-        assert written["run_id"] == "run-1"
-        assert sorted(written["rows"]) == [  # type: ignore[arg-type]
-            ("111", 1, "Methods", "Samples were processed with Cavatica."),
-            ("111", 2, "", None),
-        ]
+    counts = await flow_mod.pubsearch_evidence("run-1")
+    assert counts == {
+        "papers": 2,
+        "fetched": 1,
+        "cached": 0,
+        "sentences_found": 1,
+        "no_match": 1,
+        "rows": 2,
+    }
+    assert (tmp_path / "PMC1.xml").read_text() == JATS
+    assert not (tmp_path / "PMC2.xml").exists()
+    assert written["run_id"] == "run-1"
+    assert sorted(written["rows"]) == [  # type: ignore[arg-type]
+        ("111", 1, "Methods", "Samples were processed with Cavatica."),
+        ("111", 2, "", None),
+    ]
 
-        # Second run hits the disk cache; limit caps the number of papers.
-        counts = await flow_mod.pubsearch_evidence("run-1", limit=1)
-        assert counts["cached"] == 1 and counts["papers"] == 1
-        assert calls == ["PMC1", "PMC2"]
+    # Second run hits the disk cache; limit caps the number of papers.
+    counts = await flow_mod.pubsearch_evidence("run-1", limit=1)
+    assert counts["cached"] == 1 and counts["papers"] == 1
+    assert calls == ["PMC1", "PMC2"]

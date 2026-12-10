@@ -1,4 +1,4 @@
-"""Prefect flow: Scimago + Entrez -> raw.scimago_ranks + raw.entrez_journals.
+"""Flow: Scimago + Entrez -> raw.scimago_ranks + raw.entrez_journals.
 
 Scimago ranks are downloaded as a semicolon-CSV (one-shot, large).
 Entrez per-abbrev lookups are fan-out with a small semaphore to respect
@@ -8,24 +8,26 @@ NCBI rate limits (3/s without API key, 10/s with NCBI_API_KEY).
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 
 import httpx
 import psycopg
-from prefect import flow, get_run_logger, task
 
 from cfde_atlas_etl.config import get_settings
 from cfde_atlas_etl.models.journal import EntrezJournal, ScimagoRank
+from cfde_atlas_etl.runlog import flow, retry
 from cfde_atlas_etl.sinks.postgres import upsert_raw_entrez_journals, upsert_raw_scimago_ranks
 from cfde_atlas_etl.sources.entrez import lookup_journal
 from cfde_atlas_etl.sources.scimago import fetch as fetch_scimago
+
+logger = logging.getLogger(__name__)
 
 # NCBI Entrez rate limits: 3 req/s wall-clock without API key, 10 req/s with one.
 # Conservative inter-request sleep (seconds) to stay under the cap.
 NCBI_MIN_INTERVAL = 0.11 if os.environ.get("NCBI_API_KEY") else 0.4
 
 
-@task
 async def load_journal_abbreviations() -> list[str]:
     """Pull the distinct journal abbreviations seen in raw.icite."""
     settings = get_settings()
@@ -43,7 +45,7 @@ async def load_journal_abbreviations() -> list[str]:
     return [row[0] for row in rows if row[0]]
 
 
-@task(retries=2, retry_delay_seconds=60)
+@retry(2, 60)
 async def fetch_scimago_ranks() -> list[ScimagoRank]:
     raw = await fetch_scimago()
     records: list[ScimagoRank] = []
@@ -59,7 +61,7 @@ async def fetch_scimago_ranks() -> list[ScimagoRank]:
     return records
 
 
-@task(retries=3, retry_delay_seconds=10)
+@retry(3, 10)
 async def fetch_entrez_journals(abbrevs: list[str]) -> list[EntrezJournal]:
     """Serial fetch with wall-clock rate limiting.
 
@@ -68,7 +70,6 @@ async def fetch_entrez_journals(abbrevs: list[str]) -> list[EntrezJournal]:
     calls. Per-abbrev errors fall back to {abbrev, abbrev, ""} so one bad
     lookup does not abort the whole task.
     """
-    logger = get_run_logger()
     if not abbrevs:
         return []
     out: list[EntrezJournal] = []
@@ -87,20 +88,16 @@ async def fetch_entrez_journals(abbrevs: list[str]) -> list[EntrezJournal]:
     return out
 
 
-@task
 async def write_scimago(records: list[ScimagoRank]) -> int:
     return await upsert_raw_scimago_ranks(records)
 
 
-@task
 async def write_entrez(records: list[EntrezJournal]) -> int:
     return await upsert_raw_entrez_journals(records)
 
 
-@flow(name="load-journals")
+@flow("load-journals", tables=("raw.scimago_ranks", "raw.entrez_journals"))
 async def load_journals() -> tuple[int, int]:
-    logger = get_run_logger()
-
     abbrevs = await load_journal_abbreviations()
     logger.info("Resolving %d distinct journal abbreviations from raw.icite", len(abbrevs))
 

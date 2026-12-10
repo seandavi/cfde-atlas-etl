@@ -189,7 +189,7 @@ Minutes (p12), discussant Kristin Ardlie and the vote:
 
 > Once an evaluation plan is in place, the Evaluation Core will need to work with participating CFDE DCCs, Centers and initiatives to gather the necessary metrics and produce an annual report that aggregates the metrics, interprets the findings, and issues recommendations.
 
-**Answer:** Our reuse metrics are automated and reproducible (Prefect flows + SQL views, re-runnable per program). They can feed the ICC's annual evaluation directly instead of a one-off analysis.
+**Answer:** Our reuse metrics are automated and reproducible (scheduled flow scripts + SQL views, re-runnable per program). They can feed the ICC's annual evaluation directly instead of a one-off analysis.
 
 ## 6. GREI Council of Councils Working Group Report (2025)
 
@@ -421,7 +421,7 @@ Common Fund program publication pages (CFDE page shown):
 | 9 | Phase 2 success metric: growth in number of investigators using CF data; reuse across multiple CF programs | CFDE Phase 2 concept, Sept 2022 | Time series of reusers (D3 + D5); cross-program co-use (D6) | D3, D6 in progress; D5 planned |
 | 10 | Assess the utility of each data set; reuse after a program ends | CFDE concept clearance, Sept 2019 | Per-dataset reuse counts, including ended programs (GTEx, HMP, LINCS, KOMP2) (D2–D4) | in progress |
 | 11 | Assess by number of users and publications that cite the data resources | "Awards that Encourage Use of CF Data" concept, May 2019 | Acknowledging pubs (D1) + data-citing pubs (D3) | D1 built; D3 in progress |
-| 12 | Automated collection of metrics for an annual evaluation | RFA-RM-23-002 (ICC Evaluation Core) | Re-runnable Prefect flows + SQL views per program; output to the ICC | D1 built; reuse flows in progress |
+| 12 | Automated collection of metrics for an annual evaluation | RFA-RM-23-002 (ICC Evaluation Core) | Re-runnable flow scripts + SQL views per program; output to the ICC | D1 built; reuse flows in progress |
 | 13 | Metrics for frequency and impact of reuse; tie to user stories; prioritize NIH-funded researchers; mechanism for dataset citation | GREI CoC WG 2025 (Recs 1.1, 3, 3.1) | Frequency (D3), reuse type (D4), user stories (D9), NIH-funded reusers via citing grants (D1/D5), citation-form finding (D2) | mixed: D1 built; D3/D4 in progress; D5 planned |
 | 14 | LLM-mined data usage statistics: which data are used most, by whom | CoC Science of Science WG 2026, Rec 12 (vote not verified) | Publication mining (D3) + LLM use-type classification (D4) + who (D5) | D3 in progress; D4 classifier and D5 planned |
 | 15 | Data-resource use metrics for individual datasets; datasets deposited and linked to PMC publications | NIH SPDS 2018, Obj 2-1 and Goal 2 evaluation | Deposits (D2) joined to PMC full-text mentions (D3) | in progress |

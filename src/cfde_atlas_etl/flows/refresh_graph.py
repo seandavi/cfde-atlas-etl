@@ -9,16 +9,18 @@ near the end of flows.load_all; standalone:
 from __future__ import annotations
 
 import asyncio
+import logging
 
 import psycopg
-from prefect import flow, get_run_logger
 
 from cfde_atlas_etl.config import get_settings
+from cfde_atlas_etl.runlog import flow
+
+logger = logging.getLogger(__name__)
 
 
-@flow(name="refresh-graph")
+@flow("refresh-graph")
 async def refresh_graph() -> dict[str, int]:
-    logger = get_run_logger()
     settings = get_settings()
     async with (
         await psycopg.AsyncConnection.connect(settings.database_url) as conn,

@@ -8,17 +8,18 @@ Runs cfde_atlas_etl.graph_build after refresh_graph in flows.load_all; standalon
 from __future__ import annotations
 
 import asyncio
+import logging
 from typing import Any
-
-from prefect import flow, get_run_logger
 
 from cfde_atlas_etl import graph_build
 from cfde_atlas_etl.config import get_settings
+from cfde_atlas_etl.runlog import flow
+
+logger = logging.getLogger(__name__)
 
 
-@flow(name="graph-files")
+@flow("graph-files")
 async def graph_files() -> dict[str, Any]:
-    logger = get_run_logger()
     url = get_settings().database_url
     m = await asyncio.to_thread(graph_build.build, url)
     logger.info("graph files built: %s", m["counts"])

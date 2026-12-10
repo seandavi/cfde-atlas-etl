@@ -1,4 +1,4 @@
-"""Top-level Prefect orchestration.
+"""Top-level orchestration: every flow in dependency order.
 
 Dep graph:
 
@@ -22,12 +22,11 @@ a per-flow status dict so the operator can see what succeeded.
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 from collections.abc import Awaitable, Callable
 from functools import partial
 from typing import Any
-
-from prefect import flow, get_run_logger
 
 from cfde_atlas_etl.flows.c2m2 import load_c2m2
 from cfde_atlas_etl.flows.citing_grant_details import load_citing_grant_details
@@ -47,10 +46,12 @@ from cfde_atlas_etl.flows.pubsearch_run import pubsearch_run
 from cfde_atlas_etl.flows.refresh_graph import refresh_graph
 from cfde_atlas_etl.flows.refresh_inventory import refresh_inventory
 from cfde_atlas_etl.flows.ror_match import ror_match
+from cfde_atlas_etl.runlog import flow
+
+logger = logging.getLogger(__name__)
 
 
 async def _safe(name: str, awaitable: Callable[[], Awaitable[Any]]) -> tuple[str, Any | Exception]:
-    logger = get_run_logger()
     try:
         return name, await awaitable()
     except Exception as exc:
@@ -58,10 +59,9 @@ async def _safe(name: str, awaitable: Callable[[], Awaitable[Any]]) -> tuple[str
         return name, exc
 
 
-@flow(name="load-all")
+@flow("load-all")
 async def load_all() -> dict[str, Any]:
     """Run every source flow in dep order with safe per-flow isolation."""
-    logger = get_run_logger()
     results: dict[str, Any] = {}
 
     # Independent branches start immediately.

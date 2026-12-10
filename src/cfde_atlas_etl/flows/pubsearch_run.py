@@ -1,4 +1,4 @@
-"""Prefect flow: seed table -> Europe PMC -> raw.epmc_runs / epmc_queries / epmc_hits.
+"""Flow: seed table -> Europe PMC -> raw.epmc_runs / epmc_queries / epmc_hits.
 
 One run per (program, timestamp, program yaml sha). See docs/pubsearch/SPEC.md.
 Not part of load_all unless PUBSEARCH_PROGRAMS is set.
@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import logging
 import subprocess
 import time
 from dataclasses import asdict
@@ -15,12 +16,14 @@ from datetime import UTC, datetime
 from typing import Any
 
 import httpx
-from prefect import flow, get_run_logger, task
 
 from cfde_atlas_etl.pubsearch.models import SeedRow
 from cfde_atlas_etl.pubsearch.seeds import PROGRAMS_DIR, build_seeds, load_program
+from cfde_atlas_etl.runlog import flow, retry
 from cfde_atlas_etl.sinks.epmc import finish_run, insert_run, upsert_hits, upsert_queries
 from cfde_atlas_etl.sources.epmc import EpmcHit, build_query, hit_count, search
+
+logger = logging.getLogger(__name__)
 
 MAX_IN_FLIGHT = 5
 MIN_REQUEST_INTERVAL = 0.1  # seconds -> <= 10 requests/s overall
@@ -86,12 +89,12 @@ def query_rows(
     ]
 
 
-@task(retries=3, retry_delay_seconds=15)
+@retry(3, 15)
 async def build_seed_rows(program: str) -> list[SeedRow]:
     return await build_seeds(program)
 
 
-@task(retries=3, retry_delay_seconds=15)
+@retry(3, 15)
 async def run_query(run_id: str, row: dict[str, Any]) -> tuple[int, set[str]]:
     """Fetch hitCount + every hit for one query; write the query row and its hits."""
     async with (
@@ -105,7 +108,7 @@ async def run_query(run_id: str, row: dict[str, Any]) -> tuple[int, set[str]]:
     return n, {h.pmid for h in hits if h.pmid}
 
 
-@flow(name="pubsearch-run")
+@flow("pubsearch-run")
 async def pubsearch_run(
     program: str,
     *,
@@ -113,7 +116,6 @@ async def pubsearch_run(
     limit: int | None = None,
     notes: str | None = None,
 ) -> dict[str, Any]:
-    logger = get_run_logger()
     t0 = time.monotonic()
     window = date_window or load_program(program).date_window
     sha = yaml_sha(program)

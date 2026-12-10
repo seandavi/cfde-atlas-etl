@@ -1,4 +1,4 @@
-"""Prefect flow: match affiliation strings to ROR organizations (#89).
+"""Flow: match affiliation strings to ROR organizations (#89).
 
 Candidates are the distinct author affiliations in graph.v_authorship plus every
 RePORTER grant organization, most frequent first, minus strings already in
@@ -13,16 +13,19 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
 from typing import Any
 
 import httpx
 import psycopg
-from prefect import flow, get_run_logger
 
 from cfde_atlas_etl.config import get_settings
+from cfde_atlas_etl.runlog import flow
 from cfde_atlas_etl.sinks.postgres import _executemany
 from cfde_atlas_etl.sources.ror import match
+
+logger = logging.getLogger(__name__)
 
 CONCURRENCY = 4
 PAUSE_SECONDS = 0.5  # 4 workers x 2/s stays well under ROR's ~2000 requests / 5 min
@@ -72,9 +75,8 @@ async def write(rows: list[dict[str, Any]]) -> int:
     return await _executemany(UPSERT_SQL, payloads)
 
 
-@flow(name="ror-match")
+@flow("ror-match")
 async def ror_match(limit: int | None = None) -> dict[str, int]:
-    logger = get_run_logger()
     limit = limit or int(os.environ.get("ROR_MATCH_LIMIT", "5000"))
     todo = await load_candidates(limit)
     logger.info("Matching %d affiliation strings against ROR", len(todo))

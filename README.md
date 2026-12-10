@@ -1,6 +1,6 @@
 # cfde-atlas-etl
 
-Prefect/Python ETL for the CFDE evaluation data surface. Lands data from upstream sources into Postgres so the [`cfde-atlas`](https://github.com/seandavi/cfde-atlas) chat UI can query it directly.
+Python ETL for the CFDE evaluation data surface. Lands data from upstream sources into Postgres so the [`cfde-atlas`](https://github.com/seandavi/cfde-atlas) chat UI can query it directly.
 
 ## What this is
 
@@ -19,7 +19,8 @@ config.yaml                       — PR-curated FOAs + manual core projects (si
 migrations/                       — numbered SQL migrations, applied with psql for now
 src/cfde_atlas_etl/
   curated.py                      — loader for config.yaml
-  flows/                          — Prefect flow entrypoints, one per source
+  flows/                          — flow entrypoints (plain async scripts), one per source
+  runlog.py                       — JSON flow logs on stderr (`@flow`) and `@retry`
   sources/                        — async fetchers (RePORTER, iCite, Entrez, GA, GitHub, DRC, …)
   models/                         — pydantic source-schema guards
   sinks/                          — Postgres upserts into raw.* tables
@@ -59,7 +60,7 @@ To add a new FOA or core project, edit `config.yaml` and open a PR. The diff is 
 A reproducible version of the NIH Common Fund Eval team's PPST publication search: Europe PMC keyword queries classify papers as **Awardee** (program grant number in funding), **User** (program resource named in Methods / Acknowledgements), or **Broader Influence** (cites an awardee paper, or names the program elsewhere), highest tier wins; analyst overrides in `raw.pubsearch_overrides` are respected by the views. Spec and data contract: [`docs/pubsearch/SPEC.md`](docs/pubsearch/SPEC.md). Background analysis (Kids First comparison, query provenance) and the run outputs sent to the CFDE program office live in the private repository `seandavi/2027-cfde-coc-prep` under `publications/` (moved from `seandavi/cfde-atlas` `coc-prep/` on 2026-10-08).
 
 ```bash
-set -a; . ./.env; set +a; export PREFECT_API_URL= PREFECT_SERVER_ALLOW_EPHEMERAL_MODE=true
+set -a; . ./.env; set +a
 # 1. Fill the Eval team's blank Script_Input template for a program (hand it to the program officer)
 uv run python -m cfde_atlas_etl.pubsearch.build_input --program cfde --template "$PPST_TEMPLATE_PATH"
 # 2. Run the search (~10 min for CFDE's ~570 queries), then the evidence pass
@@ -252,10 +253,16 @@ For the onclappc02 dev environment, the password lives in GSM (project `cdsci-in
 
 Scheduled: `systemd/cfde-atlas-etl-load.timer` runs `load_all` weekly (Sunday 03:00) with `PUBSEARCH_PROGRAMS=cfde`, alerting on failure to the shared `cdsci-lake-ops` ntfy topic via `ntfy-notify@.service` — the platform convention in `monode/infrastructure/SCHEDULING.md`. Install by copying (not symlinking) the units into `~/.config/systemd/user/`, then `systemctl --user daemon-reload && systemctl --user enable --now cfde-atlas-etl-load.timer`. Check with `systemctl --user list-timers cfde-atlas-etl-load.timer` and `journalctl --user -u cfde-atlas-etl-load.service`.
 
+Flows are plain scripts, no workflow engine ([#105](https://github.com/seandavi/cfde-atlas-etl/issues/105)). Each writes JSON lines to stderr, so journald keeps them; every flow emits a start event and an end event with `flow`, `status`, `rows` (per target table where known), `elapsed_s` and `error`:
+
+```bash
+journalctl --user -u cfde-atlas-etl-load.service -o cat | jq -c 'select(.event == "end") | {flow, status, rows, elapsed_s}'
+```
+
 To run by hand:
 
 ```bash
-export PREFECT_API_URL= PREFECT_SERVER_ALLOW_EPHEMERAL_MODE=true
+set -a; . ./.env; set +a
 
 # Run everything in dep order (recommended):
 uv run python -m cfde_atlas_etl.flows.load_all
@@ -291,4 +298,3 @@ The pattern, in order:
 - [#2](https://github.com/seandavi/cfde-atlas-etl/issues/2) Grants flow (blocks the next two)
 - [#3](https://github.com/seandavi/cfde-atlas-etl/issues/3) GitHub activity flow
 - [#4](https://github.com/seandavi/cfde-atlas-etl/issues/4) GA pageviews flow
-- [#5](https://github.com/seandavi/cfde-atlas-etl/issues/5) Internal Prefect server (optional)

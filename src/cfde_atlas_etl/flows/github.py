@@ -1,4 +1,4 @@
-"""Prefect flow: GitHub activity per CFDE core project.
+"""Flow: GitHub activity per CFDE core project.
 
 Discovery: search GitHub repositories by core_project_number. Each match
 becomes one row in raw.github_repo_core_projects (many-to-many; one repo
@@ -14,15 +14,15 @@ Requires GITHUB_TOKEN in env. Without one, the unauthenticated rate limit
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 from typing import Any
 
 import httpx
 import psycopg
-from prefect import flow, get_run_logger, task
-from prefect.cache_policies import NO_CACHE
 
 from cfde_atlas_etl.config import get_settings
+from cfde_atlas_etl.runlog import flow, retry
 from cfde_atlas_etl.sinks.github import (
     update_features,
     upsert_citation,
@@ -54,6 +54,8 @@ from cfde_atlas_etl.sources.github import (
     search_repos,
 )
 
+logger = logging.getLogger(__name__)
+
 REPO_CONCURRENCY = int(os.environ.get("CFDE_GITHUB_REPO_CONCURRENCY", "4"))
 # GitHub search API has its own rate limit independent of core REST:
 # 30 req/min authenticated, 10 req/min unauth. Serialize search calls
@@ -61,7 +63,6 @@ REPO_CONCURRENCY = int(os.environ.get("CFDE_GITHUB_REPO_CONCURRENCY", "4"))
 SEARCH_MIN_INTERVAL = 2.1  # seconds between consecutive search calls -> ~28 req/min
 
 
-@task
 async def load_core_project_numbers() -> list[str]:
     settings = get_settings()
     async with (
@@ -77,7 +78,7 @@ async def load_core_project_numbers() -> list[str]:
     return [r[0] for r in rows]
 
 
-@task(retries=3, retry_delay_seconds=30, cache_policy=NO_CACHE)
+@retry(3, 30)
 async def discover_repos(
     core_project_number: str,
     client: httpx.AsyncClient,
@@ -86,7 +87,7 @@ async def discover_repos(
     return core_project_number, hits
 
 
-@task(retries=3, retry_delay_seconds=30, cache_policy=NO_CACHE)
+@retry(3, 30)
 async def load_repo_details(
     repo: dict[str, Any],
     discovered_under: list[str],
@@ -155,9 +156,8 @@ async def load_repo_details(
     return repo_id
 
 
-@flow(name="load-github")
+@flow("load-github")
 async def load_github() -> int:
-    logger = get_run_logger()
     if not os.environ.get("GITHUB_TOKEN"):
         logger.warning(
             "GITHUB_TOKEN not set — skipping the GitHub flow entirely. "

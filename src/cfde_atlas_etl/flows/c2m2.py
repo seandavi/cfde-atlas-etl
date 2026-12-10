@@ -1,4 +1,4 @@
-"""Prefect flow: ingest C2M2 datapackages.
+"""Flow: ingest C2M2 datapackages.
 
 For each CFDE DCC, find the most recent C2M2 zip in `raw.drc_file`, download
 it, unzip it, and COPY each TSV into its `c2m2.*` Postgres table.
@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime as dt
+import logging
 import os
 import re
 from collections import defaultdict
@@ -29,10 +30,9 @@ from typing import Any
 
 import httpx
 import psycopg
-from prefect import flow, get_run_logger, task
-from prefect.cache_policies import NO_CACHE
 
 from cfde_atlas_etl.config import get_settings
+from cfde_atlas_etl.runlog import flow, retry
 from cfde_atlas_etl.sinks.c2m2 import (
     copy_rows_into,
     fetch_bundle_status,
@@ -54,13 +54,14 @@ from cfde_atlas_etl.sources.c2m2 import (
     parse_submission_date_from_url,
 )
 
+logger = logging.getLogger(__name__)
+
 DCC_PATH_RE = re.compile(r"cfde-drc\.s3\.amazonaws\.com/([^/]+)/C2M2/")
 
 # 9+ GB zips and full unzip in memory — keep concurrency low.
 BUNDLE_CONCURRENCY = int(os.environ.get("CFDE_C2M2_BUNDLE_CONCURRENCY", "2"))
 
 
-@task
 async def discover_latest_bundles() -> list[dict[str, Any]]:
     """For each DCC seen in raw.drc_file C2M2 zips, return the most-recent submission URL."""
     settings = get_settings()
@@ -114,13 +115,12 @@ async def discover_latest_bundles() -> list[dict[str, Any]]:
     return latest
 
 
-@task(retries=2, retry_delay_seconds=60, cache_policy=NO_CACHE)
+@retry(2, 60)
 async def ingest_bundle(
     bundle: dict[str, Any],
     client: httpx.AsyncClient,
     dcc_locks: dict[str, asyncio.Lock],
 ) -> dict[str, Any]:
-    logger = get_run_logger()
     url: str = bundle["url"]
     submission_date: dt.date = bundle["submission_date"]
     dcc_dir: str = bundle["dcc_dir"]
@@ -222,10 +222,8 @@ async def ingest_bundle(
     }
 
 
-@flow(name="load-c2m2")
+@flow("load-c2m2")
 async def load_c2m2() -> dict[str, Any]:
-    logger = get_run_logger()
-
     bundles = await discover_latest_bundles()
     logger.info("Discovered %d C2M2 bundles (latest per DCC)", len(bundles))
     if not bundles:
