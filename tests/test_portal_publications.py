@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+
 from cfde_atlas_etl.flows import portal_publications as pp
 
 
@@ -56,4 +57,3 @@ def test_lincs_rows_doi_fallback_and_consortium() -> None:
     ]
     assert rows[0]["evidence"]["flags"] == ["dataAnalysis"]
     assert rows[0]["primary_knowledge_source"] == "dcc_api:lincs"
-
