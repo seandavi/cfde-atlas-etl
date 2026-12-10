@@ -136,7 +136,7 @@ slots:
     required: true
     description: Biolink agent type of what produced the edge (automated_agent, text_mining_agent, ...).
   method:
-    description: "Method behind the edge when it is not stated directly by the source, e.g. ror | heuristic, heuristic-v1, deposit_paper-v1."
+    description: "Method behind the edge when it is not stated directly by the source, e.g. ror | heuristic | ror_rejected, heuristic-v1, deposit_paper-v1."
   evidence:
     range: json
     description: Supporting detail from the source (sentence, raw field, path), when available.
@@ -322,7 +322,7 @@ classes:
       country:
         description: "Most frequent country over the affiliation strings (ROR's, else the heuristic)."
       method:
-        description: "How the node was keyed: ror | heuristic."
+        description: "How the node was keyed: ror | heuristic | ror_rejected (ROR chose an org that failed the name guard, so the heuristic key is used)."
 
   # ---------------------------------------------------------------- edges
   Cites:

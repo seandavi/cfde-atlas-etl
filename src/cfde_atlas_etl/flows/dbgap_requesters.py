@@ -20,11 +20,9 @@ import asyncio
 import csv
 import datetime as dt
 import gzip
-import html
 import io
 import json
 import logging
-import re
 from typing import Any
 
 import duckdb
@@ -32,7 +30,7 @@ import httpx
 
 from cfde_atlas_etl import staging
 from cfde_atlas_etl.runlog import flow, retry
-from cfde_atlas_etl.sources.ror import match
+from cfde_atlas_etl.sources.ror import match, ror_query, summarize
 
 logger = logging.getLogger(__name__)
 
@@ -41,27 +39,6 @@ GAP = "https://www.ncbi.nlm.nih.gov/projects/gap/cgi-bin/"
 PAUSE_S = 0.5  # ~2 requests/s to NCBI
 ROR_CONCURRENCY, ROR_PAUSE_S = 4, 0.5  # as flows.ror_match
 HEADER = "Requestor\t"
-# NIH-style abbreviations in dbGaP affiliations ("UNIV OF ARKANSAS FOR MED SCIS"); ROR's
-# matcher reads MED as an acronym (College Station Medical Center), so spell them out.
-ABBREV = {
-    "UNIV": "UNIVERSITY",
-    "MED": "MEDICAL",
-    "CTR": "CENTER",
-    "CNTR": "CENTER",
-    "HOSP": "HOSPITAL",
-    "SCH": "SCHOOL",
-    "SCI": "SCIENCE",
-    "SCIS": "SCIENCES",
-    "INST": "INSTITUTE",
-    "RES": "RESEARCH",
-    "FDN": "FOUNDATION",
-    "HLTH": "HEALTH",
-    "BR": "BRANCH",
-    "COL": "COLLEGE",
-    "LAB": "LABORATORY",
-    "LABS": "LABORATORIES",
-}
-ABBREV_RE = re.compile(r"\b(" + "|".join(ABBREV) + r")\b", re.I)
 
 
 def parse_tsv(text: str) -> list[dict[str, str]]:
@@ -76,11 +53,6 @@ def parse_tsv(text: str) -> list[dict[str, str]]:
         for r in reader
         if any((v or "").strip() for k, v in r.items() if k)
     ]
-
-
-def ror_query(affiliation: str) -> str:
-    """The string sent to ROR: HTML entities decoded, NIH abbreviations spelled out."""
-    return ABBREV_RE.sub(lambda m: ABBREV[m[1].upper()], html.unescape(affiliation))
 
 
 @retry(3, 10)
@@ -106,9 +78,10 @@ def cached_ror() -> dict[str, dict[str, Any]]:
     except FileNotFoundError:
         return {}
     with gzip.open(path, "rt", encoding="utf-8") as f:
-        # a cached match is reused only if it was made with the same query string
+        # a cached answer is reused only if it was for the same query string; re-summarized
+        # so the current guard (sources.ror.shares_name) applies to it
         return {
-            r["affiliation"]: r
+            r["affiliation"]: summarize(r["affiliation"], r["response"], r["query"])
             for r in map(json.loads, f)
             if r.get("query") == ror_query(r["affiliation"])
         }
@@ -123,8 +96,7 @@ async def ror_matches(client: httpx.AsyncClient, affiliations: set[str]) -> list
     async def one(a: str) -> dict[str, Any] | None:
         async with sem:
             try:
-                q = ror_query(a)
-                row = {**await match(client, q), "affiliation": a, "query": q}
+                row = await match(client, a)
             except httpx.HTTPError as exc:  # unmatched strings fall back to the heuristic
                 logger.warning("ROR match failed for %r: %s", a, exc)
                 return None

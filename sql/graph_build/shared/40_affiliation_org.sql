@@ -1,13 +1,16 @@
 -- graph.v_affiliation_org: affiliation string -> org:ror:<id> when ROR chose a match,
 -- else org:<heuristic name>. ROR matches: raw.ror_affiliation_match, else the dbGaP
--- requesters run's own (#115) for strings it does not cover.
+-- requesters run's own (#115) for strings it does not cover. method: ror, heuristic, or
+-- ror_rejected when ROR chose an org that the name guard (#127, sources.ror.shares_name)
+-- dropped, so the heuristic org is used.
 CREATE OR REPLACE TEMP TABLE affiliation_org AS
 SELECT a.affiliation,
        COALESCE('org:ror:' || regexp_extract(r.ror_id, '[^/]+$'), 'org:' || a.org_name) AS org_node,
        COALESCE(r.ror_name, a.org_name) AS org_label,
        COALESCE(r.country, org_country(a.affiliation)) AS country,
        r.ror_id,
-       CASE WHEN r.ror_id IS NOT NULL THEN 'ror' ELSE 'heuristic' END AS method
+       CASE WHEN r.chosen THEN 'ror' WHEN r.rejected IS NOT NULL THEN 'ror_rejected'
+            ELSE 'heuristic' END AS method
 FROM (
     WITH base AS (
         SELECT DISTINCT affiliation, org_name(affiliation) AS org_name
@@ -26,9 +29,9 @@ FROM (
     WHERE affiliation IS NOT NULL AND affiliation NOT IN (SELECT affiliation FROM base)
 ) a
 LEFT JOIN (
-    SELECT affiliation, ror_id, ror_name, country, chosen FROM pg.raw.ror_affiliation_match
+    SELECT affiliation, ror_id, ror_name, country, chosen, rejected FROM pg.raw.ror_affiliation_match
     UNION ALL
-    SELECT affiliation, ror_id, ror_name, country, chosen FROM dbgap_ror d
+    SELECT affiliation, ror_id, ror_name, country, chosen, rejected FROM dbgap_ror d
     WHERE NOT EXISTS (SELECT 1 FROM pg.raw.ror_affiliation_match p WHERE p.affiliation = d.affiliation)
-) r ON r.affiliation = a.affiliation AND r.chosen
+) r ON r.affiliation = a.affiliation AND (r.chosen OR r.rejected IS NOT NULL)
 WHERE r.ror_id IS NOT NULL OR a.org_name IS NOT NULL;

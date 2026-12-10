@@ -1,6 +1,6 @@
 """dbGaP approved requesters (#115): TSV parsing and the ROR query string."""
 
-from cfde_atlas_etl.flows.dbgap_requesters import parse_tsv, ror_query
+from cfde_atlas_etl.flows.dbgap_requesters import parse_tsv
 
 HEAD = (
     "Requestor\tAffiliation\tProject\tDate of approval\tRequest status\t"
@@ -27,11 +27,3 @@ def test_parse_tsv_junk_prefix_trailing_tab_and_quotes() -> None:
         }
     ]
     assert parse_tsv("study_not_found") == []
-
-
-def test_ror_query_expands_nih_abbreviations() -> None:
-    assert (
-        ror_query("UNIV OF ARKANSAS FOR MED SCIS") == "UNIVERSITY OF ARKANSAS FOR MEDICAL SCIENCES"
-    )
-    assert ror_query("TEXAS A&amp;M UNIVERSITY") == "TEXAS A&M UNIVERSITY"
-    assert ror_query("MEDICAL COLLEGE") == "MEDICAL COLLEGE"
