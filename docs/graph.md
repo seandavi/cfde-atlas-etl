@@ -483,9 +483,11 @@ Precision of the kept ambiguous mentions, 50 random kept mentions per name, judg
 reading the sentence: SPARC 50/50 (43/50 before the other-meaning list gained osteogenic
 marker words), HMP 48, LINCS 50, IDG 50, Pharos 50, TCRD 49, KOMP 50, SCGE 50, ERCC 48,
 GlyGen 50, NMDR 50, Kids First 49, CHoRUS 12/12 (all kept). Case alone (the lake
-table, no context) for names outside the CFDE slice: ENCODE 50/50, MIMIC 27/50 (the database;
-the rest are SEM "MIMIC models" and miRNA mimics), TARGET 20/50 (the NCI program; the rest
-are ON-TARGET siRNA, trials, tables).
+table, no context) for names outside the CFDE slice: ENCODE 50/50; bare MIMIC 27/50 and TARGET
+20/50 (SEM "MIMIC models", miRNA mimics, ON-TARGET siRNA, trials), so the lake model matches
+them only in full forms (MIMIC-II/III/IV, MIMIC-CXR, Medical Information Mart for Intensive
+Care; Therapeutically Applicable Research to Generate Effective Treatments, TARGET
+program/initiative/data): MIMIC 50/50, TARGET 49/50 (one rice "TARGET data" assay).
 
 `sql/graph/09_fulltext_routes.sql`: papers mentioning a resource's datasets (hosted_by, or
 attributed_to for repository datasets), per route: the full-text scan, Europe PMC annotations
