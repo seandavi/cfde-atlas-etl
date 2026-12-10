@@ -33,8 +33,8 @@ from cfde_atlas_etl.flows.citing_grant_details import load_citing_grant_details
 from cfde_atlas_etl.flows.citing_grants import load_citing_grants
 from cfde_atlas_etl.flows.citing_publications import load_citing_publications
 from cfde_atlas_etl.flows.dataset_mentions import dataset_mentions
-from cfde_atlas_etl.flows.dcc_deposits import dcc_deposits
 from cfde_atlas_etl.flows.dbgap_requesters import dbgap_requesters
+from cfde_atlas_etl.flows.dcc_deposits import dcc_deposits
 from cfde_atlas_etl.flows.drc import load_drc
 from cfde_atlas_etl.flows.fourdn import fourdn
 from cfde_atlas_etl.flows.ga import load_ga
