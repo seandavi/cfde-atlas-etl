@@ -254,8 +254,8 @@ name belongs to exactly one ORCID ([People](#people)). Build 2026-12-10 (4DN inc
 | hubmap | 10 | 2 | 1 | 2 | 1 | 7 |
 | sparc, exrna, lincs | 7 | 0 | 0 | 0 | 0 | 7 |
 
-Loose identity gives back the pre-ORCID (name-key) numbers: the three papers that move
-self → outside under strict identity share a deposit author only through a name key.
+Loose identity moves three papers (metabolomics 2, 4dn 1) from outside back to self:
+they share a deposit author only through a name key that `same_as` ties to one ORCID.
 
 Most reuse papers cite a dataset whose deposit paper isn't in the corpus (it predates
 the identifier, isn't open access, or cites only the portal), so "outside" is a floor.
