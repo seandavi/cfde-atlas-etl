@@ -27,6 +27,7 @@ from mcp.types import ToolAnnotations
 from psycopg import sql as pgsql
 from pydantic import Field
 
+from cfde_atlas_etl.mcp_server import telemetry
 from cfde_atlas_etl.mcp_server.db import SCHEMAS, Database, clamp_limit
 
 INSTRUCTIONS = """\
@@ -90,6 +91,7 @@ mcp = MCPServer(
     version="0.2.1",
     website_url="https://github.com/seandavi/cfde-atlas-etl",
     lifespan=_lifespan,
+    middleware=[telemetry.TelemetryMiddleware("cfde-atlas")],
 )
 
 
@@ -549,6 +551,7 @@ def main() -> None:
     logger.remove()
     logger.add(sys.stderr, level="DEBUG" if a.verbose else "INFO", serialize=True)
     logging.basicConfig(handlers=[_InterceptHandler()], level=0, force=True)
+    telemetry.setup("cfde-atlas-mcp")  # no-op unless OTEL_EXPORTER_OTLP_ENDPOINT is set
     mcp.run(
         transport="streamable-http",
         host=a.host,
