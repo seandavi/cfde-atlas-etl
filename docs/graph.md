@@ -135,6 +135,7 @@ transaction (spec descriptions become column comments) and recreates the
 | grant | `grant:<core project number>` | `raw.reporter_projects` (CFDE), `raw.reporter_citing_projects`, grant ids on Europe PMC records, C2M2 projects, the 4DN API | `cfde`, `activity_code`, `agency_code`, `organization`, `org_country`, `fiscal_year`, `cfde_data_producer` |
 | dataset | `dataset:<identifier>` (`doi:…`, `mw:ST…`, `lincs:LDG-…`, `exrna:…`, `4dn:…`, `gtex:…`, `geo:GSE…`, `dbgap:phs…`, `bioproject:PRJ…`, `sra:SRP…`) | `raw.dataset_mentions`, every dataset-grade C2M2 collection (not GlyGen, IDG, Kids First, HMP), the 4DN API's sets, experiments and GEO/SRA/ENCODE records, CFDE programs' [repository datasets](#repository-datasets-114), every Metabolomics Workbench study and project and every SPARC dataset ([#98, #99](#metabolomics-workbench-and-sparc-deposit-records-98-99)) | `identifier`, `resource`, `in_c2m2`, `c2m2_dcc_id` |
 | resource | `resource:<slug>` | the [program and center registry](#cfde-program-and-center-registry-130) (19 programs, Bridge2AI's `cm4ai` / `b2ai_voice`, 5 centers); `raw.dataset_mentions`; repositories (`dbgap`, `geo`, `bioproject`, `sra`) and CFDE programs (C2M2 DCC slug: `gtex`, `kidsfirst`, …) from repository datasets; programs named by [portal publication lists](#portal-curated-publication-lists-116) (`bridge2ai`, `smaht`, `udn`, `h3africa`, …) | `resource_type`, `program`, `homepage`, `drc_asset_types`, `drc_assets` |
+| software | `software:github:<owner>/<repo>` (lower-cased) | [GitHub repositories](#github-repositories-131): grant-number topics and CFDE Workbench code assets | `stars`, `forks`, `last_push_at`, `license`, `topics` |
 | person | `person:orcid:<ORCID>` when the author or contributor record has one, else `person:name:<last name> <first initial>` | authors (iCite, Europe PMC), RePORTER PIs, dbGaP requesters (name-keyed), dataset contributors | `orcid`, `method` (orcid \| name) |
 | org | `org:ror:<id>` when ROR chose a match, else `org:<lower-cased name>` | author affiliations, RePORTER organizations, dbGaP requester institutions, `raw.ror_affiliation_match` (else the dbGaP run's own ROR matches) | `ror_id`, `country` |
 
@@ -159,6 +160,8 @@ transaction (spec descriptions become column comments) and recreates the
 | uses | paper → resource | `consortium`; a program's curated publication list includes the paper ([#116](#portal-curated-publication-lists-116)) |
 | mentions_resource | paper → resource (program) | `sections`, `names`; the paper's PMC full text names the program ([#135](#pmc-full-text-mentions-135)) |
 | requested_access | person → dataset (dbGaP study) | `project_title`, `approval_date`, `request_status`, `organization`, `dbgap_version`; one row per published request ([dbGaP requesters](#dbgap-approved-requesters-115)) |
+| software_funded_by | software → grant | a repo topic equals the core project number (`github`, method `topic`) ([#131](#github-repositories-131)) |
+| software_attributed_to | software → resource (program, center) | the DCC lists the repo as a CFDE Workbench code asset (`cfde:drc`), or derived: the repo's grant is a program or center grant (`program_grant-v1`) |
 | resource_funded_by | resource (program, center) → grant | the registry's grants, `evidence.role` dcc \| cfde_engagement \| center ([#130](#cfde-program-and-center-registry-130)) |
 
 ## Repository datasets (#114)
@@ -531,6 +534,46 @@ alone. Program names reach far more papers than dataset ids for every program (G
 
 Limits: OA subset only; ids split by a Unicode hyphen (`EXR‐…`) or across a line in the source
 are missed; the sentence is a heuristic (300 characters around the match).
+
+## GitHub repositories (#131)
+
+`flows.github` searches GitHub for every grant the graph cares about: the CFDE awards
+(`raw.reporter_projects`), the program and center grants of `cfde_programs.yaml`, and the
+`cfde_data_producer` grants of the latest graph build (638 grants on 2026-12-10). Six grants
+go in one query (`A OR B OR …`, the search API's limit of five operators), serialized at
+~28 queries/min (about 4.5 minutes); a hit is credited to the grants in its topics, name or
+description. It also fetches the repos behind the CFDE Workbench (DRC) code assets that are
+GitHub URLs (`analytics.drc_code`; GitHub follows renames, so `nih-cfde/playbook-partnership`
+is `MaayanLab/Playbook-Workflow-Builder`). Everything lands as staged source `github`:
+`repos.ndjson.gz` (repo objects as returned), `grant_hits.ndjson.gz` (grant, repo,
+`topic_match`) and `drc_code.ndjson.gz` (the DRC rows used, with the repo's current name).
+The `raw.github_*` tables behind `analytics.github_repos` keep only the CFDE awards' repos.
+`github` is an optional source (`{{staged?:github}}`): with no staged run the software kinds
+are empty; `run.ndjson.gz` holds the run's `as_of`.
+
+```bash
+uv run python -m cfde_atlas_etl.flows.github                            # in load_all
+uv run python -m cfde_atlas_etl.flows.github --stage-only [GRANT ...]   # staging only, no raw.* writes
+```
+
+The build (`shared/54_github.sql`) adds:
+
+- **software** nodes for repos with an edge below (stars, forks, last push, SPDX license, topics).
+- **software_funded_by** software → grant when a topic equals the core project number
+  (`github`, method `topic`, knowledge_assertion / manual_agent: the owner tagged it). Text
+  matches without the topic are staged (`topic_match` false) but give no edge; there were none.
+- **software_attributed_to** software → `resource:<program or center>`: `cfde:drc`
+  (knowledge_assertion / manual_agent; live assets only; evidence: asset URLs, types, DCC and
+  DRC approval flags), and `program_grant-v1` (`cfde-atlas:inferred`, logical_entailment):
+  the repo's grant is a `resource_funded_by` grant; `derived_from` lists both edges.
+
+Build 2026-12-10: 230 software nodes; 250 `software_funded_by` (222 repos, 16 grants;
+HuBMAP's OT2OD030545 149, SMaHT's UM1DA058230 26, 4DN 14 + 14, ICC 13 (`nih-cfde/programets` is
+archived and untagged on purpose), SenNet 10, TC 10);
+242 `software_attributed_to` (231 derived over 221 repos, 11 `cfde:drc` over 8 repos and 7
+programs). None of the 521 `cfde_data_producer` grants outside the program registry and the
+CFDE awards is a topic on any repo. Not done: program-name topics (`hubmap`, `4dn`, `cfde`)
+as a weaker prediction route, and paper → software mentions (GitHub URLs in full text).
 
 ## Size (2026-12-08)
 

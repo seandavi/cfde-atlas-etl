@@ -98,6 +98,8 @@ const NODES = [
     note: "CFDE awardee papers, papers citing them, Europe PMC hits, papers mentioning datasets, and (#116) papers on portal-curated lists." },
   { id: "grant",    area: "lit",  x: 120,  y: 90,  label: "Grant", sub: "built · grant:<core project>",
     note: "NIH core project numbers. Flags: cfde (awarded under CFDE) and cfde_data_producer (named as a dataset's producing grant, #117)." },
+  { id: "software", area: "lit",  x: 620,  y: 90,  label: "Software", sub: "in progress · software:github:<owner>/<repo>",
+    note: "GitHub repositories (#131): found by searching GitHub for every CFDE award, program / center grant (cfde_programs.yaml) and cfde_data_producer grant, linked when a topic equals the grant number; plus the repos the CFDE Workbench (DRC) lists as code assets. Props: stars, forks, last push, license, topics." },
   { id: "org",      area: "ppl",  x: 120,  y: 500, label: "Institution", sub: "built · org:ror:<id>",
     note: "Affiliations and grantee organizations, ROR-matched where possible (#89)." },
   { id: "person",   area: "ppl",  x: 400,  y: 640, label: "Person", sub: "built · person:orcid: / person:name:",
@@ -126,6 +128,8 @@ const EDGES = [
   { s: "dataset", t: "dataset", label: "derived_from", status: "built", loop: "bottom", src: "Built: HuBMAP / SenNet processed → raw (#118). Built: Pennsieve IsDerivedFrom (#99). Coming: generalist-repository derived datasets via DataCite (planned)", issue: "#99, #118" },
   { s: "dataset", t: "org", label: "deposited_by", status: "progress", src: "Metabolomics Workbench institute (ROR-matched, in the staged deposits.parquet, not yet an edge); Pennsieve organization; GEO submitter institute (planned)", issue: "#98, #99" },
   { s: "person", t: "dataset", label: "created", status: "built", bend: 40, src: "Built: HuBMAP / SenNet contributors, DataCite creators, exRNA PIs (#118), Pennsieve contributors, ORCID-keyed where given (#99)", issue: "#99, #118" },
+  { s: "software", t: "grant", label: "software_funded_by", status: "progress", src: "A repo topic equals the grant's core project number (github, method topic; the owner's assertion)", issue: "#131" },
+  { s: "software", t: "resource", label: "software_attributed_to", status: "progress", src: "Asserted: the DCC lists the repo as a CFDE Workbench code asset (cfde:drc). Derived: the repo's grant is a program or center grant (program_grant-v1)", issue: "#131" },
   // Planned
   { s: "dataset", t: "term", label: "about", status: "planned", src: "C2M2 anatomy / disease / assay associations (per-dataset counts as props)", issue: "graph-research tier 2 #6" },
   { s: "resource", t: "term", label: "covers", status: "planned", src: "DCC → term coverage from C2M2; the co-use opportunity map", issue: "graph-research tier 2 #6" },

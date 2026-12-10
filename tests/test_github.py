@@ -89,3 +89,24 @@ async def test_file_exists_200_returns_true(httpx_mock: HTTPXMock) -> None:
 
     async with httpx.AsyncClient(timeout=5.0) as client:
         assert await file_exists("foo", "bar", "README.md", client=client) is True
+
+
+def test_github_repo_url_to_owner_repo() -> None:
+    from cfde_atlas_etl.flows.github import github_repo
+
+    base = "https://github.com/nih-cfde/playbook-partnership"
+    assert (
+        github_repo(base + "/blob/main/components/MW/x/index.tsx")
+        == "nih-cfde/playbook-partnership"
+    )
+    assert github_repo("https://github.com/MaayanLab/LINCS-metadata") == "maayanlab/lincs-metadata"
+    assert github_repo("https://www.github.com/a/b.git") == "a/b"
+    assert github_repo("https://gitlab.com/a/b") is None
+
+
+def test_grant_hit_topic_or_text() -> None:
+    from cfde_atlas_etl.flows.github import grant_hit
+
+    assert grant_hit("U54OD036472", {"topics": ["cfde", "u54od036472"]})
+    assert grant_hit("U54OD036472", {"name": "x", "description": "Funded by U54OD036472."})
+    assert not grant_hit("U54OD036472", {"topics": ["ot2od030545"], "description": None})

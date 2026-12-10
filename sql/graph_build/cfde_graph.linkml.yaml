@@ -31,6 +31,7 @@ prefixes:
   resource: https://github.com/seandavi/cfde-atlas-etl/graph/resource/
   person: https://github.com/seandavi/cfde-atlas-etl/graph/person/
   org: https://github.com/seandavi/cfde-atlas-etl/graph/org/
+  software: https://github.com/seandavi/cfde-atlas-etl/graph/software/
 default_prefix: cfde_graph
 default_range: string
 imports:
@@ -122,7 +123,8 @@ slots:
       cfde-atlas:repo_datasets (seed routes, #114), datacite (DOI metadata of a DCC's
       DataCite client, #118); for #98 / #99 dcc_api:metabolomics (Metabolomics Workbench
       REST and mwTab) and dcc_api:sparc (Pennsieve Discover);
-      cfde-atlas:program_registry (cfde_programs.yaml, #130). Files keep one row per source
+      cfde-atlas:program_registry (cfde_programs.yaml, #130); github (repo topics) and cfde:drc
+      (CFDE Workbench code-asset registry), #131. Files keep one row per source
       (and method); dedupe across sources when querying.
   knowledge_level:
     slot_uri: biolink:knowledge_level
@@ -268,6 +270,22 @@ slots:
   drc_assets:
     range: json
     description: "Programs: live CFDE Workbench assets per asset type, e.g. {\"C2M2\": 8, \"XMT\": 6}."
+
+  # --- #131 GitHub repositories (software nodes)
+  stars:
+    range: integer
+    description: Stargazers when staged (the repo's stargazers_count).
+  forks:
+    range: integer
+    description: Forks when staged (the repo's forks_count).
+  last_push_at:
+    range: datetime
+    description: Last push to any branch (the repo's pushed_at).
+  license:
+    description: SPDX id of the repo's license as GitHub detects it (NOASSERTION when it can't tell); null when there is none.
+  topics:
+    multivalued: true
+    description: The repo's GitHub topics (lower-case; a grant number topic is the funded_by route).
 
 classes:
   Node:
@@ -640,3 +658,51 @@ classes:
       dst: {range: Resource}
       sections:
         description: Paper sections (BioC section_type) the program is named in.
+
+  # --- #131 GitHub repositories (software)
+  Software:
+    is_a: Node
+    description: >-
+      A GitHub repository (flows.github, staged source github): found by searching GitHub
+      for the core project number of a CFDE award, a program or center grant of the
+      registry (cfde_programs.yaml) or a cfde_data_producer grant, with that number as a
+      topic; or listed as a code asset in the CFDE Workbench (DRC) registry.
+    exact_mappings: [schema:SoftwareSourceCode]
+    related_mappings: [biolink:InformationContentEntity]
+    id_prefixes: [software]
+    annotations:
+      id_scheme: "software:github:<owner>/<repo>, lower-cased, the current name (GitHub follows renames and transfers)"
+    slots: [stars, forks, last_push_at, license, topics]
+    slot_usage:
+      label:
+        description: owner/repo as GitHub spells it.
+  SoftwareFundedBy:
+    is_a: Edge
+    description: >-
+      A repository acknowledges a grant: its owner gave it the core project number as a
+      GitHub topic (github, method topic, knowledge_assertion / manual_agent), the
+      convention CFDE uses to link software to grants. Same predicate as funded_by, for
+      software -> grant.
+    related_mappings: [schema:funding]
+    slot_usage:
+      src: {range: Software}
+      dst: {range: Grant}
+      method:
+        description: "topic (a repo topic equals the core project number, lower-cased)."
+  SoftwareAttributedTo:
+    is_a: Edge
+    description: >-
+      A repository belongs to a CFDE program or center (its resource node). Asserted:
+      the DCC lists a URL in the repo as a code asset in the CFDE Workbench registry
+      (cfde:drc, analytics.drc_code, not deleted; knowledge_assertion / manual_agent).
+      Derived (cfde-atlas:inferred, logical_entailment, program_grant-v1): the repo's
+      software_funded_by grant is one of the program's or center's grants
+      (resource_funded_by); derived_from lists both edge ids.
+    related_mappings: [schema:sourceOrganization]
+    slot_usage:
+      src: {range: Software}
+      dst: {range: Resource}
+      method:
+        description: "Null for cfde:drc; program_grant-v1 for the derived route."
+      evidence:
+        description: "cfde:drc: the asset URLs, types and DCC/DRC approval flags; program_grant-v1: the grants and their registry roles."

@@ -12,6 +12,9 @@ WITH seen AS (
     UNION ALL
     -- program and center grants of the registry (#130)
     SELECT substr(dst, 7), 'program_registry', registry_as_of() FROM registry_grant
+    UNION ALL
+    -- grants GitHub repos name as a topic (#131)
+    SELECT substr(dst, 7), 'github', github_as_of() FROM software_grant
 ),
 k AS (
     SELECT core, list_sort(list_distinct(list(source))) AS source, max(fetched_at) AS as_of
