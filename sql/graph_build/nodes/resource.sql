@@ -20,6 +20,10 @@ FROM (
     UNION ALL
     -- the program and center registry (#130)
     SELECT node_id, label, ['cfde_programs'], registry_as_of() FROM registry_resource
+    UNION ALL
+    -- programs PMC full text names (#135)
+    SELECT DISTINCT dst, replace(dst, 'resource:', ''), ['pmc_fulltext'], pmc_as_of()
+    FROM pmc_program_edges()
 )
 GROUP BY node_id
 )

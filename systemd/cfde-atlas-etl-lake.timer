@@ -1,0 +1,10 @@
+[Unit]
+Description=Weekly cfde-atlas-etl lake stage (Sunday 01:00 local, before load_all at 03:00)
+
+[Timer]
+OnCalendar=Sun *-*-* 01:00:00
+RandomizedDelaySec=600
+Persistent=true
+
+[Install]
+WantedBy=timers.target

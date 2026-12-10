@@ -168,7 +168,8 @@
                   "created",
                   "derived_from",
                   "requested_access",
-                  "resource_funded_by"
+                  "resource_funded_by",
+                  "mentions_resource"
                 ],
                 "type": "string"
               },
@@ -232,7 +233,8 @@
                   "created",
                   "derived_from",
                   "requested_access",
-                  "resource_funded_by"
+                  "resource_funded_by",
+                  "mentions_resource"
                 ],
                 "type": "string"
               },

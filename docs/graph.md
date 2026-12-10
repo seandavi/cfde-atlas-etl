@@ -131,7 +131,7 @@ transaction (spec descriptions become column comments) and recreates the
 
 | kind | node_id | from | props |
 |---|---|---|---|
-| paper | `pmid:<pmid>` (else `epmc:<source>:<id>`) | `analytics.publications`, `raw.icite_citing_pubs`, `raw.epmc_papers`, `analytics.pubsearch_current`, [portal publication lists](#portal-curated-publication-lists-116) | `pub_year`, `cfde_awardee`, `sources` |
+| paper | `pmid:<pmid>` (else `epmc:<source>:<id>`) | `analytics.publications`, `raw.icite_citing_pubs`, `raw.epmc_papers`, `analytics.pubsearch_current`, [portal publication lists](#portal-curated-publication-lists-116), [PMC full text](#pmc-full-text-mentions-135) (papers with a full-text edge) | `pub_year`, `cfde_awardee`, `sources` |
 | grant | `grant:<core project number>` | `raw.reporter_projects` (CFDE), `raw.reporter_citing_projects`, grant ids on Europe PMC records, C2M2 projects, the 4DN API | `cfde`, `activity_code`, `agency_code`, `organization`, `org_country`, `fiscal_year`, `cfde_data_producer` |
 | dataset | `dataset:<identifier>` (`doi:…`, `mw:ST…`, `lincs:LDG-…`, `exrna:…`, `4dn:…`, `gtex:…`, `geo:GSE…`, `dbgap:phs…`, `bioproject:PRJ…`, `sra:SRP…`) | `raw.dataset_mentions`, every dataset-grade C2M2 collection (not GlyGen, IDG, Kids First, HMP), the 4DN API's sets, experiments and GEO/SRA/ENCODE records, CFDE programs' [repository datasets](#repository-datasets-114), every Metabolomics Workbench study and project and every SPARC dataset ([#98, #99](#metabolomics-workbench-and-sparc-deposit-records-98-99)) | `identifier`, `resource`, `in_c2m2`, `c2m2_dcc_id` |
 | resource | `resource:<slug>` | the [program and center registry](#cfde-program-and-center-registry-130) (19 programs, Bridge2AI's `cm4ai` / `b2ai_voice`, 5 centers); `raw.dataset_mentions`; repositories (`dbgap`, `geo`, `bioproject`, `sra`) and CFDE programs (C2M2 DCC slug: `gtex`, `kidsfirst`, …) from repository datasets; programs named by [portal publication lists](#portal-curated-publication-lists-116) (`bridge2ai`, `smaht`, `udn`, `h3africa`, …) | `resource_type`, `program`, `homepage`, `drc_asset_types`, `drc_assets` |
@@ -148,7 +148,7 @@ transaction (spec descriptions become column comments) and recreates the
 | affiliated | person → org | `paper`, `country` (one edge per paper; `ncbi:dbgap` rows: the requester's institution, `paper` null) |
 | pi_of | person → grant | `nih_profile_id` |
 | held_by | grant → org | `country` |
-| mentions | paper → dataset | `relation` (deposit \| reuse \| mixed \| reference \| unclear), `sections`; also 4DN's own links (`dcc_api:4dn`: `produced_in_pub` = deposit, other `publications_of_set` = reuse); the deposit paper a Metabolomics Workbench or SPARC record names (`dcc_api:metabolomics`, `dcc_api:sparc`, relation `deposit`) |
+| mentions | paper → dataset | `relation` (deposit \| reuse \| mixed \| reference \| unclear), `sections`; also 4DN's own links (`dcc_api:4dn`: `produced_in_pub` = deposit, other `publications_of_set` = reuse); the deposit paper a Metabolomics Workbench or SPARC record names (`dcc_api:metabolomics`, `dcc_api:sparc`, relation `deposit`); the PMC full-text scan (`cdsci:pmc_fulltext`, `regex-v1`, [#135](#pmc-full-text-mentions-135)) |
 | hosted_by | dataset → resource | — |
 | dataset_funded_by | dataset → grant | asserted by C2M2 / the 4DN API / exRNA / Metabolomics Workbench funding statements, or derived from deposit papers (see [Edge provenance](#edge-provenance)) |
 | same_as | name-keyed person → ORCID-keyed person | `n_orcids` (see [People](#people)) |
@@ -157,6 +157,7 @@ transaction (spec descriptions become column comments) and recreates the
 | created | person → dataset | HuBMAP / SenNet contributors, DataCite creators, exRNA PIs ([DCC deposit records](#dcc-deposit-records-118)), SPARC contributors |
 | derived_from | dataset → dataset | HuBMAP / SenNet processing provenance (`evidence.creation_action`); SPARC `IsDerivedFrom` |
 | uses | paper → resource | `consortium`; a program's curated publication list includes the paper ([#116](#portal-curated-publication-lists-116)) |
+| mentions_resource | paper → resource (program) | `sections`, `names`; the paper's PMC full text names the program ([#135](#pmc-full-text-mentions-135)) |
 | requested_access | person → dataset (dbGaP study) | `project_title`, `approval_date`, `request_status`, `organization`, `dbgap_version`; one row per published request ([dbGaP requesters](#dbgap-approved-requesters-115)) |
 | resource_funded_by | resource (program, center) → grant | the registry's grants, `evidence.role` dcc \| cfde_engagement \| center ([#130](#cfde-program-and-center-registry-130)) |
 
@@ -166,8 +167,8 @@ CFDE programs' datasets in NIH repositories: dbGaP studies (`dataset:dbgap:phs00
 version stripped), GEO series, BioProject and SRA studies. GTEx `phs000424` alone is
 about 40% of external reuse papers (docs/reuse/cfde-dataset-inventory.md).
 
-- **Stage** (`scripts/stage_repo_datasets.py`, runs in the cdsci-lake environment; the
-  lake boundary of #106): the seed routes of `experiments/reuse/build_seed.py` over the
+- **Stage** (`scripts/stage_lake.py repo_datasets`, the weekly [lake stage](#pmc-full-text-mentions-135)
+  in the cdsci-lake environment; the lake boundary of #106): the seed routes of `experiments/reuse/build_seed.py` over the
   lake (RePORTER, omicidx, Europe PMC annotations, iCite) and atlas C2M2, plus the Data
   Citation Corpus v4.1, written to `<DATA_DIR>/raw/repo_datasets/<date>/` with the lake
   snapshot id and table `snapshot_version`s in the manifest. The build reads only those
@@ -414,9 +415,9 @@ papers don't join the dataset node) and Pennsieve download metrics.
 slug where there is one, so existing ids stay), CFDE Workbench name, C2M2 slugs, portals
 (KOMP2's is the IMPC portal), grants (`dcc`, `cfde_engagement`) and name variants. The graph,
 `program_users` (its ids must be registry ids), `experiments/reuse` and
-`scripts/stage_repo_datasets.py` (program grant sets) read it. A2CPS, NPH and SMaHT are new:
+`scripts/stage_lake.py` (program grant sets, full-text program names) read it. A2CPS, NPH and SMaHT are new:
 none has C2M2 or DRC assets yet; their repository datasets appear after the next
-`stage_repo_datasets` run.
+`stage_lake.py repo_datasets` run.
 
 `flows.cfde_programs` (in `load_all`) stages the registry with the Workbench's
 `current_dccs.tsv` / `current_centers.tsv` and the RePORTER records of the registry grants
@@ -430,6 +431,106 @@ which reproduces the matrix's filled cells) and `drc_assets` (counts per type).
 `resource_funded_by` (44 edges: 29 dcc, 10 cfde_engagement, 5 center) lets papers and tools
 attribute to a center or program through the grants they acknowledge (`funded_by`): e.g. 29
 papers acknowledge the DRC's grant, 12 the ICC's, 30 A2CPS's data center, 12 SMaHT's.
+
+## PMC full-text mentions (#135)
+
+Our own scan of the PMC open-access full text (about 8.9M articles in cdsci-lake), for the
+identifiers and program names Europe PMC does not annotate (portal ids: Metabolomics Workbench
+`ST`/`PR`, 4DN, LINCS `LDG-`, exRNA `EXR-`, HuBMAP `HBM`, SenNet `SNT`, the DCC DOI prefixes).
+
+- **Lake models** (seandavi/cdsci-lake `transform/models/pmc/`, rebuilt per PMC release):
+  `pmc.accession_mention` (repository accessions and DCC ids) and `pmc.name_mention` (a
+  250-name dictionary), one row per occurrence, with anchors that survive a PMC reload (W3C
+  Web Annotation selectors, #106): `pmcid`, `section_type`, `passage_sha` (sha256 of the
+  NFC-normalized, whitespace-collapsed passage text, 16 hex), `start`/`end` in that text,
+  `exact`/`prefix`/`suffix` (32 characters) and `sentence`, and `quote_sha` (sha256 of `exact`).
+- **Stage** (`scripts/stage_lake.py`, `systemd/cfde-atlas-etl-lake.{service,timer}`, Sunday
+  01:00 before `load_all`): `repo_datasets` (#114), then `pmc_fulltext_mentions`, the CFDE slice:
+  accession mentions of the `repo_datasets` datasets and every DCC portal id, program names of
+  `PMC_PROGRAMS` with a `judgment`, and the papers (PMID, DOI, title, year from iCite, license
+  from `lake.pmc.documents`). The manifest has the lake snapshot, the PMC release and the
+  mention tables' last builds (`lake_ops.run`).
+- **Ambiguous acronyms** (SPARC, HMP, LINCS, IDG, Pharos, TCRD, KOMP, SCGE, ERCC, GlyGen,
+  NMDR, UDN, Kids First, CHoRUS): the lake matches them case-sensitively; the stage keeps one
+  when its sentence has a program context word (`context`) or the paper also has one of the
+  program's unambiguous names (`full_name_in_paper`), and never when the sentence has the
+  other meaning (`other_meaning`: osteonectin, GROMACS LINCS, ERCC spike-ins, comet assay,
+  Glygen Corp tips, ...). Rejected rows stay in the staged file (`no_context`,
+  `other_meaning`).
+- **Graph**: `mentions` paper → dataset (`cdsci:pmc_fulltext`, `prediction` /
+  `text_mining_agent`, method `regex-v1`, no relation label) for datasets that are already
+  nodes, and the new kind `mentions_resource` paper → `resource:<program>` for program names.
+  `evidence` = `{pmcid, license, n_mentions, anchors}` with up to 10 anchors; an anchor's text
+  (`exact`, `prefix`, `suffix`, `sentence`) is filled only when the article is CC BY or CC0
+  (#106: NC licenses undecided, author manuscripts, `NO-CC CODE` and ND never); `passage_sha`,
+  offsets and `quote_sha` are always there. Paper nodes are added only for papers with one of
+  these edges (source `pmc_fulltext`), which is why paper nodes are built after dataset and
+  resource nodes.
+
+```bash
+cd ~/Documents/git/cdsci-lake && set -a && . ~/Documents/git/cfde-atlas-etl/.env && set +a
+CU_OPENALEX_LAKE_BACKEND=postgres uv run python ~/Documents/git/cfde-atlas-etl/scripts/stage_lake.py
+uv run python -m cfde_atlas_etl.scripts.graph_pgq --query 09_fulltext_routes   # back in this repo
+```
+
+Development build 2026-12-10 (models run on a local copy of the 2026-06 passages; the lake
+holds 2026-10): `mentions` gains 7,755 rows (5,515 papers, 3,537 datasets; 4,923 with
+publishable text), `mentions_resource` 53,962 (GTEx 32,306, HMP 9,664, LINCS 3,355, KOMP2 2,649,
+Metabolomics 1,901, 4DN 1,042, ...; programs are the #130 registry's), and paper nodes go from
+35,320 to 78,660 (43,340 known only from the full text, almost all through `mentions_resource`).
+
+Precision of the kept ambiguous mentions, 50 random kept mentions per name, judged by
+reading the sentence: SPARC 50/50 (43/50 before the other-meaning list gained osteogenic
+marker words), HMP 48, LINCS 50, IDG 50, Pharos 50, TCRD 49, KOMP 50, SCGE 50, ERCC 48,
+GlyGen 50, NMDR 50, Kids First 49, CHoRUS 12/12 (all kept). Case alone (the lake
+table, no context) for names outside the CFDE slice: ENCODE 50/50; bare MIMIC 27/50 and TARGET
+20/50 (SEM "MIMIC models", miRNA mimics, ON-TARGET siRNA, trials), so the lake model matches
+them only in full forms (MIMIC-II/III/IV, MIMIC-CXR, Medical Information Mart for Intensive
+Care; Therapeutically Applicable Research to Generate Effective Treatments, TARGET
+program/initiative/data): MIMIC 50/50, TARGET 49/50 (one rice "TARGET data" assay).
+
+`sql/graph/09_fulltext_routes.sql`: papers mentioning a resource's datasets (hosted_by, or
+attributed_to for repository datasets), per route: the full-text scan, Europe PMC annotations
+(`epmc`), the Data Citation Corpus (`mdc`), and the #86 Europe PMC search + JATS scan; plus
+papers naming the program (`names_program`). Development build:
+
+| resource | papers | fulltext | epmc | mdc | epmc_search_jats | fulltext_only | epmc_only | mdc_only | fulltext_and_epmc | names_program |
+|---|---|---|---|---|---|---|---|---|---|---|
+| geo | 3,243 | 2,475 | 1,778 | 864 | 0 | 1,183 | 615 | 73 | 1,083 | — |
+| gtex | 2,323 | 1,644 | 1,537 | 1,385 | 0 | 619 | 181 | 39 | 897 | 32,306 |
+| metabolomics | 2,107 | 1,480 | 114 | 46 | 1,368 | 620 | 43 | 4 | 63 | 1,901 |
+| dbgap | 1,925 | 1,344 | 1,319 | 1,267 | 0 | 487 | 95 | 26 | 764 | — |
+| 4dn | 1,293 | 1,003 | 597 | 292 | 122 | 470 | 204 | 21 | 371 | 1,042 |
+| lincs | 470 | 358 | 268 | 145 | 5 | 150 | 85 | 13 | 170 | 3,355 |
+| exrna | 406 | 305 | 248 | 149 | 11 | 118 | 74 | 7 | 157 | 473 |
+| hubmap | 396 | 308 | 166 | 36 | 31 | 191 | 69 | 1 | 91 | 623 |
+| bioproject | 185 | 152 | 101 | 104 | 0 | 69 | 9 | 1 | 69 | — |
+| sennet | 165 | 131 | 67 | 9 | 8 | 87 | 24 | 1 | 40 | 256 |
+| hmp | 160 | 127 | 91 | 95 | 0 | 53 | 4 | 4 | 62 | 9,664 |
+| komp2 | 110 | 80 | 62 | 31 | 0 | 37 | 25 | 3 | 35 | 2,649 |
+| kidsfirst | 95 | 74 | 42 | 35 | 0 | 46 | 5 | 2 | 23 | 280 |
+| sparc | 86 | 50 | 4 | 1 | 66 | 16 | 1 | 0 | 3 | 189 |
+| idg | 80 | 61 | 51 | 27 | 0 | 23 | 18 | 1 | 33 | 533 |
+| scge | 69 | 50 | 37 | 15 | 0 | 25 | 14 | 4 | 22 | 123 |
+| motrpac | 53 | 43 | 30 | 10 | 0 | 22 | 8 | 0 | 20 | 234 |
+| sra | 40 | 35 | 17 | 21 | 0 | 17 | 1 | 1 | 13 | — |
+| glygen | 1 | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 1 | 141 |
+| b2ai_voice | 1 | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 20 |
+| cm4ai | 1 | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 5 |
+| bridge2ai | — | — | — | — | — | — | — | — | — | 119 |
+| smaht | — | — | — | — | — | — | — | — | — | 27 |
+| a2cps | — | — | — | — | — | — | — | — | — | 22 |
+
+The full-text scan finds most of the papers for the DCC portals (Metabolomics 1,480 of 2,107,
+4DN 1,003 of 1,293, HuBMAP 308 of 396, SenNet 131 of 165; for Metabolomics 620 of them by no
+other route) and adds many repository papers no other route has (GEO 1,183 of 3,243, dbGaP 487
+of 1,925). Europe PMC alone still finds some (GEO 615, 4DN 204); not yet checked whether those
+are papers outside the OA subset or ids our patterns miss. The Data Citation Corpus adds little
+alone. Program names reach far more papers than dataset ids for every program (GTEx 32,306 vs
+2,323): naming is not using, so read `mentions_resource` as reach, not reuse.
+
+Limits: OA subset only; ids split by a Unicode hyphen (`EXR‐…`) or across a line in the source
+are missed; the sentence is a heuristic (300 characters around the match).
 
 ## Size (2026-12-08)
 

@@ -253,6 +253,8 @@ For the onclappc02 dev environment, the password lives in GSM (project `cdsci-in
 
 Scheduled: `systemd/cfde-atlas-etl-load.timer` runs `load_all` weekly (Sunday 03:00) with `PUBSEARCH_PROGRAMS=cfde`, alerting on failure to the shared `cdsci-lake-ops` ntfy topic via `ntfy-notify@.service` — the platform convention in `monode/infrastructure/SCHEDULING.md`. Install by copying (not symlinking) the units into `~/.config/systemd/user/`, then `systemctl --user daemon-reload && systemctl --user enable --now cfde-atlas-etl-load.timer`. Check with `systemctl --user list-timers cfde-atlas-etl-load.timer` and `journalctl --user -u cfde-atlas-etl-load.service`.
 
+The lake stage runs separately, before it: `systemd/cfde-atlas-etl-lake.timer` (Sunday 01:00) runs `scripts/stage_lake.py` in the cdsci-lake checkout's environment (lake credentials from Secret Manager, as cdsci-lake's own units) and writes the `repo_datasets` and `pmc_fulltext_mentions` staged sources the graph build reads (docs/graph.md, "PMC full-text mentions"). Install it the same way: copy `cfde-atlas-etl-lake.{service,timer}` into `~/.config/systemd/user/`, `systemctl --user daemon-reload && systemctl --user enable --now cfde-atlas-etl-lake.timer`; run it once by hand with `systemctl --user start cfde-atlas-etl-lake.service`.
+
 Flows are plain scripts, no workflow engine ([#105](https://github.com/seandavi/cfde-atlas-etl/issues/105)). Each writes JSON lines to stderr, so journald keeps them; every flow emits a start event and an end event with `flow`, `status`, `rows` (per target table where known), `elapsed_s` and `error`:
 
 ```bash

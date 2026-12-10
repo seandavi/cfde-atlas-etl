@@ -1,16 +1,29 @@
-"""Stage the CFDE slice of repository datasets (dbGaP, GEO, BioProject, SRA) from cdsci-lake (#114).
+"""The cdsci-lake stage (#106 lake boundary): read the lake, write the CFDE slice as staged files.
 
-The lake-reading stage of the repository-dataset graph kinds: it writes files with
-`cfde_atlas_etl.staging.stage("repo_datasets")`, and the graph build reads only those
-files (sql/graph_build, `staged('repo_datasets', ...)`). Ported from experiments/reuse
-(build_seed.py, mdc_route.py, mentions.py; docs/reuse/cfde-dataset-inventory.md).
-Runs in the cdsci-lake environment (DuckDB >= 1.5 with ducklake), not this package's:
+Two staged sources, run in this order (the second reads the first's datasets):
+
+  repo_datasets          repository datasets (dbGaP, GEO, BioProject, SRA) of CFDE programs (#114)
+  pmc_fulltext_mentions  PMC open-access full-text mentions of those datasets, of DCC portal ids
+                         and of program names (#135), from lake.pmc.accession_mention and
+                         lake.pmc.name_mention (cdsci-lake transform/models/pmc/)
+
+The graph build reads only the files (sql/graph_build, `{{staged:<source>}}`). Runs weekly
+before load_all (systemd/cfde-atlas-etl-lake.{service,timer}), in the cdsci-lake environment
+(DuckDB >= 1.5 with ducklake, lake credentials from Secret Manager), not this package's:
 
     cd ~/Documents/git/cdsci-lake
     set -a; . ~/Documents/git/cfde-atlas-etl/.env; set +a      # DATABASE_URL (atlas, read-only)
     CU_OPENALEX_LAKE_BACKEND=postgres uv run python \\
-        <cfde-atlas-etl>/scripts/stage_repo_datasets.py
+        <cfde-atlas-etl>/scripts/stage_lake.py [repo_datasets] [pmc_fulltext_mentions]
 
+PMC_MENTIONS_DB=<file.duckdb> reads the two mention tables from main.accession_mention /
+main.name_mention of a local DuckDB file instead of the lake (development: the models run
+against a local copy of lake.pmc.passages).
+
+## repo_datasets
+
+Ported from experiments/reuse (build_seed.py, mdc_route.py, mentions.py;
+docs/reuse/cfde-dataset-inventory.md).
 Reads (read-only): lake.reporter.{projects,publink}, lake.omicidx.{geo_series,bioproject,
 sra_study,publication_accession_linkage}, lake.europepmc.annotations, lake.icite.metadata;
 atlas Postgres c2m2.* and analytics.{core_projects,publications}; the DataCite/MDC Data
@@ -31,7 +44,20 @@ dbgap_flagship.tsv next to this script. Writes <DATA_DIR>/raw/repo_datasets/<dat
                    repo_link (detail = linkage source)
   papers           pmid, doi, title, year                    iCite metadata of the linked papers
 
-The manifest records the lake snapshot and each table's snapshot_version.
+## pmc_fulltext_mentions
+
+Writes <DATA_DIR>/raw/pmc_fulltext_mentions/<date>/ (one row per occurrence, with the W3C
+anchors and text of the lake models; the text is internal, the graph build gates it by license):
+
+  dataset_mentions  accession mentions whose identifier is a repo_datasets dataset, or a DCC
+                    portal id / DOI (MW ST/PR, 4DN, LINCS LDG, exRNA EXR, HuBMAP HBM, SenNet SNT,
+                    10.35079 / 10.60586 / 10.26275 / 10.21228); `identifier` in dataset node form
+                    (`alt_identifier`: HuBMAP / SenNet portal-id form)
+  program_mentions  names of CFDE programs (PMC_PROGRAMS) with `judgment`: unambiguous | context |
+                    full_name_in_paper (kept) or other_meaning | no_context (rejected, kept on file)
+  papers            pmcid, pmid, doi, title, year, license of every paper with a row above
+
+The manifest records the lake snapshot, the pmc release and the mention tables' last builds.
 """
 
 from __future__ import annotations
@@ -41,12 +67,11 @@ import sys
 from pathlib import Path
 
 import yaml
-from cdsci.lake import lake_connect
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "src"))
 from cfde_atlas_etl.cfde_programs import load_registry  # noqa: E402
-from cfde_atlas_etl.staging import stage  # noqa: E402
+from cfde_atlas_etl.staging import latest, stage  # noqa: E402
 
 MDC = os.environ.get(
     "MDC_CORPUS",
@@ -314,7 +339,291 @@ def snapshot_meta(con) -> dict:
     }
 
 
-def main() -> None:
+# --- pmc_fulltext_mentions (#135) ------------------------------------------------------------
+
+# Accession families of lake.pmc.accession_mention -> dataset node identifier (sql/graph_build
+# nodes/dataset.sql forms). Repository families are kept only for repo_datasets datasets; DCC
+# portal families are kept whole (the build keeps the ones that are dataset nodes).
+REPO_FAMILIES = {
+    "geo_series": "geo",
+    "dbgap_study": "dbgap",
+    "bioproject": "bioproject",
+    "sra_study": "sra",
+}
+PORTAL_IDENTIFIER = """case accession_type
+    when 'mw_study' then 'mw:' || accession when 'mw_project' then 'mw:' || accession
+    when '4dn_accession' then '4dn:' || accession when 'lincs_dataset' then 'lincs:' || accession
+    when 'exrna_accession' then 'exrna:' || accession
+    when 'hubmap_dataset' then 'doi:10.35079/' || lower(accession)
+    when 'sennet_dataset' then 'doi:10.60586/' || lower(accession)
+    when 'doi_prefix_hubmap' then 'doi:' || lower(accession)
+    when 'doi_prefix_sennet' then 'doi:' || lower(accession)
+    when 'doi_prefix_pennsieve' then 'doi:' || lower(accession)
+    when 'doi_prefix_mw' then 'doi:' || lower(accession) end"""
+
+# CFDE program names in lake.pmc.name_mention -> resource:<id> of the program registry (#130,
+# src/cfde_atlas_etl/cfde_programs.yaml). Per program: names that identify it; the subset
+# that is ambiguous (another meaning is common); a context regex that, in the sentence, makes an
+# ambiguous name the program (the name itself excluded); and a regex for the other meaning
+# (program_users/programs.yaml text_not where it has one). An ambiguous mention is kept when its sentence has context or the
+# paper also has one of the program's unambiguous names, and never when the sentence has the
+# other meaning. Patterns are RE2, case-insensitive unless they start with (?-i).
+PMC_PROGRAMS: dict[str, dict] = {
+    "gtex": {
+        "names": [
+            "GTEx",
+            "GTEx Portal",
+            "Genotype-Tissue Expression",
+            "Genotype Tissue Expression",
+            "gtexportal.org",
+        ]
+    },
+    "hubmap": {
+        "names": [
+            "HuBMAP",
+            "Human BioMolecular Atlas Program",
+            "Human BioMolecular Atlas",
+            "HuBMAP Data Portal",
+            "HuBMAP ASCT+B",
+            "hubmapconsortium.org",
+        ]
+    },
+    "kidsfirst": {
+        "names": [
+            "Kids First",
+            "Gabriella Miller Kids First",
+            "Kids First Data Resource Center",
+            "KidsFirst",
+            "kidsfirstdrc.org",
+            "Gabriella Miller",
+        ],
+        "ambiguous": ["Kids First"],
+        "context": r"Gabriella|Data Resource|\bDRC\b|pediatric|paediatric|childhood|birth defect"
+        r"|cancer|tumou?r|cohort|dbGaP|portal|Common Fund|X01|whole[- ]genome",
+        "not": r"Putting \w+ Kids First",
+    },
+    "lincs": {
+        "names": [
+            "LINCS",
+            "Library of Integrated Network-Based Cellular Signatures",
+            "LINCS L1000",
+            "L1000",
+            "iLINCS",
+            "SigCom LINCS",
+            "LINCS Data Portal",
+            "lincsproject.org",
+        ],
+        "ambiguous": ["LINCS"],
+        "context": r"L1000|Library of Integrated|iLINCS|SigCom|clue\.io|connectivity map|CMap"
+        r"|perturb|signature|knockdown|compound|drug|transcriptom|gene expression"
+        r"|cell line|Common Fund|consortium|program|database|portal|dataset",
+        "not": r"constrain|GROMACS|bond length|molecular dynamics|LINear Constraint|peer"
+        r"|recovery coach|microsimulation|SHAKE|time ?step|thermostat|barostat",
+    },
+    "metabolomics": {
+        "names": [
+            "Metabolomics Workbench",
+            "National Metabolomics Data Repository",
+            "NMDR",
+            "Common Fund Metabolomics",
+            "Metabolomics Data Repository",
+            "metabolomicsworkbench.org",
+        ],
+        "ambiguous": ["NMDR"],
+        "context": r"metabolom",
+    },
+    "4dn": {"names": ["4D Nucleome", "4D-Nucleome", "4DN", "4DN Data Portal", "4dnucleome.org"]},
+    "sparc": {
+        "names": [
+            "SPARC",
+            "Stimulating Peripheral Activity to Relieve Conditions",
+            "SPARC Portal",
+            "o2S2PARC",
+            "oSPARC",
+            "sparc.science",
+        ],
+        "ambiguous": ["SPARC"],
+        "context": r"Common Fund|Pennsieve|o2S2PARC|oSPARC|sparc\.science|Stimulating Peripheral"
+        r"|SPARC (?:program|portal|consortium|initiative|project|data|dataset|award)"
+        r"|NIH SPARC|peripheral nerv|vagus|vagal|neuromodulat|autonomic|neural control"
+        r"|OT2OD|OT3OD|U18EB",
+        "not": r"osteonectin|secreted protein acidic|SPARC[ -](?:gene|protein|expression|knock"
+        r"|null|mRNA|level|antibod|promoter|deficien|silenc|overexpress|-?/-)|SPARCL"
+        r"|matricellular|collagen|BM-40|extracellular matrix|ON/SPARC|osteogen|chondro|integrin"
+        r"|\bECM\b|RUNX|SPP1|BGLAP|COL[0-9]+A[0-9]|\bfold\b|marker|PCR|binds",
+    },
+    "sennet": {"names": ["SenNet", "Cellular Senescence Network", "sennetconsortium.org"]},
+    "motrpac": {
+        "names": [
+            "MoTrPAC",
+            "Molecular Transducers of Physical Activity",
+            "Molecular Transducers of Physical Activity Consortium",
+        ]
+    },
+    "exrna": {
+        "names": [
+            "Extracellular RNA Communication Consortium",
+            "Extracellular RNA Communication",
+            "exRNA Atlas",
+            "exRNA portal",
+            "exrna-atlas.org",
+            "ERCC",
+        ],
+        "ambiguous": ["ERCC"],
+        "context": r"exRNA|extracellular RNA|Communication Consortium|extracellular vesicle",
+        # ERCC is also the External RNA Controls Consortium spike-ins and the ERCC repair genes
+        "not": r"spike|External RNA Control|ERCC ?(?:mix|RNA|control|standard|[0-9])|normali[sz]",
+    },
+    "idg": {
+        "names": [
+            "Illuminating the Druggable Genome",
+            "IDG",
+            "Pharos",
+            "TCRD",
+            "Target Central Resource Database",
+            "pharos.nih.gov",
+        ],
+        "ambiguous": ["IDG", "Pharos", "TCRD"],
+        "context": r"druggable|Pharos|TCRD|Tdark|Tbio|Tchem|Tclin|target development level"
+        r"|understudied|dark (?:kinase|gene|protein|target|GPCR|ion channel)"
+        r"|Common Fund",
+        "not": r"T[- ]cell receptor|island|Greek|lighthouse|TCRD ?[\x{2212}-]/[\x{2212}-]|\x{03B3}\x{03B4}",
+    },
+    "glygen": {
+        "names": ["GlyGen"],
+        "ambiguous": ["GlyGen"],
+        "context": r"glycan|glyco|GlyTouCan|GlyCosmos|glygen\.org|portal|database|knowledgebase",
+        "not": r"Glygen Corp|Top.?Tip|Columbia, M(?:D|aryland)|\bC18\b|\btips?\b|desalt",
+    },
+    "hmp": {
+        "names": [
+            "Human Microbiome Project",
+            "iHMP",
+            "Integrative Human Microbiome Project",
+            "HMP2",
+            "HMP DACC",
+            "HMP",
+        ],
+        "ambiguous": ["HMP"],
+        "context": r"microbio|metagenom|16S|DACC|stool|gut|faecal|fecal|body site|vaginal|oral"
+        r"|skin|IBDMDB|iHMP|HMP[12]|Common Fund|healthy (?:human|subject|adult)",
+        "not": r"hexose monophosphate|hydroxymethyl|heat[- ]moist|HMP[- ]?(?:pathway|shunt)",
+    },
+    "scge": {
+        "names": ["Somatic Cell Genome Editing", "SCGE Toolkit", "SCGE"],
+        "ambiguous": ["SCGE"],
+        "context": r"genome edit|gene edit|CRISPR|base edit|prime edit|Common Fund|toolkit"
+        r"|delivery|consortium",
+        "not": r"comet|electrophoresis|single[- ]cell gel",
+    },
+    "komp2": {
+        "names": [
+            "KOMP",
+            "KOMP2",
+            "Knockout Mouse Project",
+            "Knockout Mouse Phenotyping",
+            "KOMP Repository",
+        ],
+        "ambiguous": ["KOMP"],
+        "context": r"knock-?out|mouse|mice|murine|allele|phenotyp|IMPC|JAX|Jackson|MMRRC"
+        r"|\btm1|embryonic stem|ES cell|repository|UC Davis",
+    },
+    "bridge2ai": {
+        "names": ["Bridge2AI", "Bridge to Artificial Intelligence", "AI-READI", "CHoRUS"],
+        "ambiguous": ["CHoRUS"],
+        "context": r"Bridge2AI|critical care|intensive care|\bICU\b|AI-ready|Common Fund",
+    },
+    "cm4ai": {"names": ["CM4AI"]},
+    "b2ai_voice": {"names": ["Bridge2AI-Voice"]},
+    "smaht": {"names": ["SMaHT", "Somatic Mosaicism across Human Tissues"]},
+    "a2cps": {"names": ["A2CPS", "Acute to Chronic Pain Signatures"]},
+}
+# ponytail: NPH (#130) has no entry: "NPH" is mostly normal pressure hydrocephalus / NPH insulin and
+# "Nutrition for Precision Health" isn't in the lake dictionary yet. UDN is not a CFDE partner.
+assert set(PMC_PROGRAMS) <= load_registry().resource_ids(), "PMC_PROGRAMS ids must be registry ids"
+DATASET_COLUMNS = """pmcid, passage_sha, passage_index, section_type, start_offset, end_offset,
+    exact, prefix, suffix, sentence, quote_sha"""
+
+
+def mention_tables(con) -> tuple[str, str, dict]:
+    """The two mention tables (lake, or PMC_MENTIONS_DB for development) and their provenance."""
+    local = os.environ.get("PMC_MENTIONS_DB")
+    if local:
+        con.sql(f"ATTACH '{local}' AS pmcdev (READ_ONLY)")
+        return "pmcdev.main.accession_mention", "pmcdev.main.name_mention", {"mentions_db": local}
+    from cdsci.lake import ops
+
+    builds = {
+        t: ops.last_run(con, t, status="success")
+        for t in ("pmc.accession_mention", "pmc.name_mention")
+    }
+    return "lake.pmc.accession_mention", "lake.pmc.name_mention", {"mention_builds": builds}
+
+
+def build_pmc_mentions(con, accession_table: str, name_table: str, repo_run: Path) -> None:
+    """Temp tables dataset_mentions, program_mentions, papers (pmc_fulltext_mentions)."""
+    repo_case = " ".join(f"when '{t}' then '{ns}:' || accession" for t, ns in REPO_FAMILIES.items())
+    con.sql(f"""create temp table dataset_mentions as
+      with a as (
+        select *, case when accession_type in {tuple(REPO_FAMILIES)} then case accession_type {repo_case} end
+                       else {PORTAL_IDENTIFIER} end identifier
+        from {accession_table})
+      select a.accession_type, a.accession, a.identifier,
+             case a.accession_type when 'hubmap_dataset' then 'hubmap:' || a.accession
+                                   when 'sennet_dataset' then 'sennet:' || a.accession end alt_identifier,
+             {DATASET_COLUMNS}
+      from a
+      where a.identifier is not null
+        and (a.accession_type not in {tuple(REPO_FAMILIES)}
+             or a.accession in (select accession from '{repo_run}/datasets.parquet'))""")
+    rows = [
+        (
+            slug,
+            name,
+            str(name in p.get("ambiguous", [])).lower(),
+            p.get("context") or "",
+            p.get("not") or "",
+        )
+        for slug, p in PMC_PROGRAMS.items()
+        for name in p["names"]
+    ]
+    con.sql(
+        "create temp table pmc_names as select program, name, ambiguous::boolean ambiguous, "
+        "nullif(context, '') context, nullif(not_re, '') not_re from "
+        + values(rows, "program, name, ambiguous, context, not_re")
+    )
+    # Context and other-meaning patterns are per program: a handful of distinct regexes, so the
+    # per-row compile of a column pattern is cheap here (a few thousand candidate rows).
+    con.sql(f"""create temp table program_mentions as
+      with m as (
+        select n.program, n.ambiguous, n.context, n.not_re, m.name, {DATASET_COLUMNS}
+        from {name_table} m join pmc_names n using (name)),
+      full_name as (select distinct program, pmcid from m where not ambiguous)
+      select program, name, ambiguous,
+             case when not ambiguous then 'unambiguous'
+                  when not_re is not null and regexp_matches(sentence, '(?i)' || not_re) then 'other_meaning'
+                  -- the name itself is not context (Pharos and TCRD are IDG context words)
+                  when regexp_matches(replace(sentence, exact, ' '), '(?i)' || context)
+                       then 'context'
+                  when f.pmcid is not null then 'full_name_in_paper'
+                  else 'no_context' end judgment,
+             {DATASET_COLUMNS}
+      from m left join full_name f using (program, pmcid)""")
+    con.sql("""create temp table papers as
+      with p as (select distinct pmcid from dataset_mentions
+                 union select distinct pmcid from program_mentions),
+      d as (select pmcid, any_value(pmid) pmid, any_value(doi) doi, any_value(title) title,
+                   any_value(license) license, any_value(snapshot_version) pmc_release
+            from lake.pmc.documents where pmcid in (select pmcid from p) group by pmcid)
+      select p.pmcid, d.pmid, d.doi, d.title, i.year, d.license, d.pmc_release
+      from p left join d using (pmcid)
+      left join (select pmid, any_value(year) AS year from lake.icite.metadata
+                 where pmid in (select pmid from d) group by pmid) i using (pmid)""")
+
+
+def stage_repo_datasets() -> Path:
+    from cdsci.lake import lake_connect  # the cdsci-lake environment; tests import this file
+
     con = lake_connect(read_only=True)
     con.sql(f"SET temp_directory = '{os.environ.get('TMPDIR', '/data/davsean/tmp')}'")
     con.sql(f"ATTACH '{os.environ['DATABASE_URL']}' AS atlas (TYPE postgres, READ_ONLY)")
@@ -332,7 +641,7 @@ def main() -> None:
         **snapshot_meta(con),
         "mdc_corpus": MDC,
         "atlas_tables": ["c2m2.*", "analytics.core_projects"],
-        "script": "scripts/stage_repo_datasets.py",
+        "script": "scripts/stage_lake.py",
     }
     with stage("repo_datasets", meta=meta) as run:
         for t in (
@@ -348,6 +657,45 @@ def main() -> None:
             run.write_parquet(t, con, f"select * from {t}")
             print(t, run.files[f"{t}.parquet"], flush=True)
     print(run.path)
+    return run.path
+
+
+def stage_pmc_mentions() -> Path:
+    from cdsci.lake import lake_connect
+
+    con = lake_connect(read_only=True)
+    con.sql(f"SET temp_directory = '{os.environ.get('TMPDIR', '/data/davsean/tmp')}'")
+    accession_table, name_table, provenance = mention_tables(con)
+    repo_run = latest("repo_datasets")
+    build_pmc_mentions(con, accession_table, name_table, repo_run)
+    meta = {
+        **snapshot_meta(con),
+        "pmc_release": [
+            r[0]
+            for r in con.sql("select distinct snapshot_version from lake.pmc.documents").fetchall()
+        ],
+        "tables": [accession_table, name_table, "lake.pmc.documents", "lake.icite.metadata"],
+        **provenance,
+        "repo_datasets_run": str(repo_run),
+        "programs": PMC_PROGRAMS,
+        "script": "scripts/stage_lake.py",
+    }
+    with stage("pmc_fulltext_mentions", meta=meta) as run:
+        for t in ("dataset_mentions", "program_mentions", "papers"):
+            run.write_parquet(t, con, f"select * from {t}")
+            print(t, run.files[f"{t}.parquet"], flush=True)
+    print(run.path)
+    return run.path
+
+
+STAGES = {"repo_datasets": stage_repo_datasets, "pmc_fulltext_mentions": stage_pmc_mentions}
+
+
+def main() -> None:
+    for name in sys.argv[1:] or list(STAGES):
+        if name not in STAGES:
+            raise SystemExit(f"unknown stage {name!r}; known: {', '.join(STAGES)}")
+        STAGES[name]()
 
 
 if __name__ == "__main__":

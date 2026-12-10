@@ -1,0 +1,30 @@
+# Weekly cdsci-lake stage of cfde-atlas-etl (#106 lake boundary, #135): reads the lake and
+# writes the CFDE slices load_all's graph build reads as staged files:
+#   repo_datasets           CFDE programs' dbGaP / GEO / BioProject / SRA datasets (#114)
+#   pmc_fulltext_mentions   PMC full-text mentions (lake.pmc.accession_mention, name_mention)
+# Runs in the cdsci-lake environment (DuckDB with ducklake; lake credentials from Secret
+# Manager through gcloud), like cdsci-lake/systemd/icite.service, plus this repo's .env for
+# DATABASE_URL (atlas, read-only) and DATA_DIR. Install: README.md#run.
+[Unit]
+Description=Weekly cfde-atlas-etl lake stage (repo_datasets, pmc_fulltext_mentions)
+Documentation=https://github.com/seandavi/cfde-atlas-etl/blob/main/docs/graph.md
+After=network-online.target
+Wants=network-online.target
+OnFailure=ntfy-notify@%N.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/davsean/Documents/git/cdsci-lake
+EnvironmentFile=/home/davsean/Documents/git/cdsci-lake/.env
+EnvironmentFile=/home/davsean/Documents/git/cfde-atlas-etl/.env
+Environment=CU_OPENALEX_LAKE_BACKEND=postgres
+Environment=TMPDIR=/data/davsean/tmp
+# NOT `/usr/bin/env uv`: systemd --user PATH excludes ~/.local/bin (SCHEDULING.md).
+ExecStart=%h/.local/bin/uv run python /home/davsean/Documents/git/cfde-atlas-etl/scripts/stage_lake.py
+# 2026-12-10: repo_datasets 7 min; pmc_fulltext_mentions under 1 min from a local copy of the
+# mention tables (slower over R2). TimeoutStartSec, not RuntimeMaxSec (no-op on Type=oneshot).
+TimeoutStartSec=7200
+Nice=10
+
+[Install]
+WantedBy=default.target

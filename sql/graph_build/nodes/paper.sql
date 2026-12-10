@@ -30,6 +30,11 @@ WITH src AS (
     UNION ALL
     -- portal-curated publication lists (#116)
     SELECT paper_id, title, pub_year, FALSE, source, fetched_at FROM portal_uses
+    UNION ALL
+    -- PMC open-access papers whose full text names a CFDE dataset or program (#135)
+    SELECT paper_id, title, year, FALSE, 'pmc_fulltext', pmc_as_of()
+    FROM pmc_papers
+    WHERE paper_id IN (SELECT src FROM pmc_dataset_edges() UNION SELECT src FROM pmc_program_edges())
 )
 SELECT node_id,
        first(title ORDER BY title IS NULL, title) AS label,
