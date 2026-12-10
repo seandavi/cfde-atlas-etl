@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Write deploy/mcp/.env from GCP Secret Manager and (re)build the MCP server. Run on onclappc02.
 #
-# Telemetry (#133) is on only when OTEL_EXPORTER_OTLP_ENDPOINT is set when you run this:
-#   OTEL_EXPORTER_OTLP_ENDPOINT=https://<collector> deploy/mcp/deploy.sh
+# Telemetry (#133) goes to OTEL_EXPORTER_OTLP_ENDPOINT (default Honeycomb US, https://api.honeycomb.io);
+# OTEL_EXPORTER_OTLP_ENDPOINT= deploy/mcp/deploy.sh (set but empty) turns it off.
 # The ingest key comes from the GSM secret $OTEL_KEY_SECRET (default cfde-mcp-otel-ingest-key),
 # sent as header $OTEL_KEY_HEADER (default x-honeycomb-team).
 set -euo pipefail
@@ -13,7 +13,8 @@ urlenc() { python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.ar
 
 pw_enc=$(urlenc "$(secret cfde-atlas-mcp-ro-db-password-onclappc02)")
 otel=""
-if [[ -n "${OTEL_EXPORTER_OTLP_ENDPOINT:-}" ]]; then
+OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT-https://api.honeycomb.io}
+if [[ -n "$OTEL_EXPORTER_OTLP_ENDPOINT" ]]; then
   key_enc=$(urlenc "$(secret "${OTEL_KEY_SECRET:-cfde-mcp-otel-ingest-key}")")
   otel="OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT}
 OTEL_EXPORTER_OTLP_HEADERS=${OTEL_KEY_HEADER:-x-honeycomb-team}=${key_enc}

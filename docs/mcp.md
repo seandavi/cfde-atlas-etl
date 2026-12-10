@@ -75,7 +75,7 @@ Each MCP message produces one span. The `mcp` SDK names it (`tools/call run_quer
 
 SQL runs as child spans (psycopg instrumentation) that carry `db.query.text`. The pool's `DISCARD ALL` is not traced.
 
-Deploy: `OTEL_EXPORTER_OTLP_ENDPOINT=https://<collector> ./deploy/mcp/deploy.sh` reads the ingest key from GSM. The secret is `$OTEL_KEY_SECRET` (default `cfde-mcp-otel-ingest-key`, project `cdsci-infra`) and is sent as header `$OTEL_KEY_HEADER` (default `x-honeycomb-team`). The script writes the key into `deploy/mcp/.env`. Without the endpoint variable, the `.env` has no OTel lines.
+Deploy: `./deploy/mcp/deploy.sh` sends to Honeycomb (US, `https://api.honeycomb.io`) by default; override with `OTEL_EXPORTER_OTLP_ENDPOINT=...`, or set it empty to turn telemetry off. It reads the ingest key from GSM. The secret is `$OTEL_KEY_SECRET` (default `cfde-mcp-otel-ingest-key`, project `cdsci-infra`) and is sent as header `$OTEL_KEY_HEADER` (default `x-honeycomb-team`). The script writes the key into `deploy/mcp/.env`. With an empty endpoint, the `.env` has no OTel lines. (`cfde-mcp-otel-ingest-key-id` in GSM is the key id; it is not needed for export.)
 
 Local check with a collector that prints spans:
 
