@@ -162,7 +162,8 @@
                   "mentions",
                   "hosted_by",
                   "dataset_funded_by",
-                  "same_as"
+                  "same_as",
+                  "part_of"
                 ],
                 "type": "string"
               },
@@ -220,7 +221,8 @@
                   "mentions",
                   "hosted_by",
                   "dataset_funded_by",
-                  "same_as"
+                  "same_as",
+                  "part_of"
                 ],
                 "type": "string"
               },
