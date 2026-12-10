@@ -72,3 +72,5 @@ def test_impc_rows_reviewed_only_to_komp2_with_komp_allele() -> None:
         ("pmid:1", "komp2", True, False),
         ("pmid:2", "komp2", False, True),
     ]
+    assert rows[1]["allele_projects"] == ["EUCOMM"]
+    assert rows[0]["evidence"]["status"] == "reviewed"

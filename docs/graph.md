@@ -310,8 +310,11 @@ the list, else Europe PMC) with source `<list>_publications`; they get no new iC
 RePORTER enrichment. Resource-level only: HuBMAP's ancestor datasets and IMPC's alleles
 stay in `evidence`.
 
-IMPC is an optional source in the build (`{{staged?:impc_publications}}`): its API is
-often down, the flow then keeps the previous run, and with no run at all IMPC adds no rows.
+Every list is an optional source in the build (`{{staged?:<list>_publications}}`): a list
+whose API fails keeps its previous run (the flow logs the failure and fails only if every
+list fails), and a list with no run at all adds no rows (warning in the log, `skipped: no
+staged run` in the manifest's `staged_runs`), so one dead API never breaks `load_all`.
+IMPC edges also carry `allele_projects` (KOMP, KOMP-CSD, EUCOMM, …).
 
 2026-12-10:
 

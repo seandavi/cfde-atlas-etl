@@ -212,7 +212,7 @@ def test_optional_staged_placeholder_without_run(tmp_path: Path, monkeypatch) ->
     )
     out, r = build(tmp_path, **{"shared/10_people.sql": people})
     assert gb.counts(out, r["spec"])["nodes"]["person"] == 1
-    assert gb.staged_runs(tmp_path / "sql") == {"nope": "missing (optional)"}
+    assert gb.staged_runs(tmp_path / "sql") == {"nope": "skipped: no staged run"}
 
 
 def test_core_project_from_c2m2_project_fields() -> None:

@@ -237,6 +237,11 @@ slots:
     description: >-
       IMPC list only: true when the paper used at least one KOMP-made allele (allele
       symbol contains "(KOMP)"), the strict KOMP2 subset; null for other lists.
+  allele_projects:
+    multivalued: true
+    description: >-
+      IMPC list only: production projects of the alleles the paper used (KOMP, KOMP-CSD,
+      KOMP-Regeneron, EUCOMM, ...); null for other lists.
 
 classes:
   Node:
@@ -555,7 +560,7 @@ classes:
       projects, LINCS activity flags, Workbench DCC/landmark/R03s, HuBMAP ids, the Kids
       First post and matched title).
     related_mappings: [cito:usesDataFrom]
-    slots: [consortium, komp_allele]
+    slots: [consortium, komp_allele, allele_projects]
     slot_usage:
       src: {range: Paper}
       dst: {range: Resource}

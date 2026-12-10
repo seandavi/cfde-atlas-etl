@@ -169,6 +169,7 @@ def _row(
         "resource": resource,
         "consortium": kw.pop("consortium", None),
         "komp_allele": kw.pop("komp_allele", None),
+        "allele_projects": kw.pop("allele_projects", None),
         "primary_knowledge_source": f"dcc_api:{program}",
         "knowledge_level": kw.pop("knowledge_level", "knowledge_assertion"),
         "agent_type": kw.pop("agent_type", "manual_agent"),
@@ -219,6 +220,7 @@ def impc_uses(records: list[dict[str, Any]], by_doi: dict[str, Any]) -> list[dic
         rows.append(
             _row("impc", "komp2", pid, p.get("title"), p.get("pubYear"),
                  consortium=p.get("consortiumPaper"), komp_allele=bool(ev["komp_alleles"]),
+                 allele_projects=ev["projects"],
                  evidence=ev)
         )  # fmt: skip
     return rows

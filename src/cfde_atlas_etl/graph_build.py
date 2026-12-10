@@ -23,6 +23,7 @@ import argparse
 import datetime as dt
 import gzip
 import json
+import logging
 import os
 import re
 import shutil
@@ -37,6 +38,7 @@ import yaml
 
 from cfde_atlas_etl import staging
 
+logger = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parents[2]
 SQL_DIR = ROOT / "sql" / "graph_build"
 DEFAULT_OUT_DIR = "/data/davsean/data/cfde-graph"
@@ -117,7 +119,8 @@ def edge_id_sql(kind: str, key: list[str]) -> str:
 
 # {{staged:<source>}} in build SQL -> the folder of the source's latest staging run (#106).
 # {{staged?:<source>}} is optional: with no completed run, it resolves to an empty run
-# whose <name>.ndjson.gz files are empty, so the source contributes no rows (#116, IMPC).
+# whose <name>.ndjson.gz files are empty, so the source contributes no rows (#116: the
+# portal publication lists, so one dead API never breaks the build).
 STAGED = re.compile(r"\{\{staged(\??):([\w-]+)\}\}")
 EMPTY_RUN = Path(tempfile.gettempdir()) / "cfde-graph-empty-run"
 
@@ -127,6 +130,7 @@ def _latest(source: str, optional: str) -> Path | None:
         return staging.latest(source)
     except FileNotFoundError:
         if optional:
+            logger.warning("graph build: no staged run of %s, its rows are skipped", source)
             return None
         raise
 
@@ -135,7 +139,7 @@ def staged_runs(sql_dir: Path = SQL_DIR) -> dict[str, str]:
     """Staging sources the build SQL reads, each with the folder of its latest run."""
     sql = " ".join(p.read_text() for p in sorted(sql_dir.rglob("*.sql")))
     found = {s: _latest(s, o) for o, s in set(STAGED.findall(sql))}
-    return {s: str(p or "missing (optional)") for s, p in sorted(found.items())}
+    return {s: str(p or "skipped: no staged run") for s, p in sorted(found.items())}
 
 
 def _sql(path: Path) -> str:
