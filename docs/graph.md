@@ -244,12 +244,13 @@ three: R03OD032630 (809 citing papers, 2,266 downstream grants, 273 orgs), U24OD
 reuse (`reuse` or `mixed`), split by whether an author also wrote a deposit paper for the
 same dataset. Strict identity compares person nodes as they are; loose first merges a
 name-keyed person into its ORCID person when `same_as` (`orcid_author_record`) says the
-name belongs to exactly one ORCID ([People](#people)). Build 2026-12-10:
+name belongs to exactly one ORCID ([People](#people)). Build 2026-12-10 (4DN includes the
+`dcc_api:4dn` mention links of #117):
 
 | resource | reuse papers | outside (strict) | self (strict) | outside (loose) | self (loose) | no deposit paper seen |
 |---|---|---|---|---|---|---|
 | metabolomics | 179 | 27 | 21 | 25 | 23 | 131 |
-| 4dn | 82 | 13 | 1 | 12 | 2 | 68 |
+| 4dn | 100 | 24 | 3 | 23 | 4 | 73 |
 | hubmap | 10 | 2 | 1 | 2 | 1 | 7 |
 | sparc, exrna, lincs | 7 | 0 | 0 | 0 | 0 | 7 |
 
