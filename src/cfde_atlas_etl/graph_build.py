@@ -328,7 +328,8 @@ citing papers), `icite` / `icite_citing` (iCite records and citations), `epmc` (
 PMC records), `pubsearch` (Europe PMC search hits), `dataset_mentions` (dataset ids in
 Europe PMC full text), `c2m2` (DCC C2M2 submissions), `4dn` (4DN portal API), `dbgap_requesters` (dbGaP
 approved requesters), `metabolomics_workbench` (MW REST and mwTab), `pennsieve` (Pennsieve
-Discover). Postgres tables
+Discover), `<program>_publications` (portal-curated publication lists: impc, lincs,
+cfde_workbench, hubmap, kidsfirst). Postgres tables
 read: {", ".join(f"`{t}`" for t in m["source_tables"])}. Staged files read (latest run of
 each source, #106): {", ".join(f"`{k}` ({v})" for k, v in m.get("staged_runs", {}).items()) or "none"}.
 
