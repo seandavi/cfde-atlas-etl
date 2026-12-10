@@ -22,6 +22,11 @@ WITH src AS (
     UNION ALL
     -- exRNA Atlas analysis references (#118)
     SELECT 'pmid:' || unnest(pmids), NULL, NULL, FALSE, 'exrna', fetched_at FROM exrna_analysis
+    UNION ALL
+    -- deposit papers named by Metabolomics Workbench and SPARC/Pennsieve records (#98, #99)
+    SELECT paper_id, title, pub_year, FALSE,
+           CASE pks WHEN 'dcc_api:sparc' THEN 'pennsieve' ELSE 'metabolomics_workbench' END, as_of
+    FROM deposit_records
 )
 SELECT node_id,
        first(title ORDER BY title IS NULL, title) AS label,

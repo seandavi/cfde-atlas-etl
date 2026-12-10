@@ -202,3 +202,38 @@ async def full_text_xml(pmcid: str, *, client: httpx.AsyncClient | None = None) 
     finally:
         if own_client:
             await client.aclose()
+
+
+_ID_FIELD = {"doi": "DOI", "pmid": "EXT_ID", "pmcid": "PMCID"}
+
+
+async def resolve_ids(
+    kind: str, ids: list[str], *, client: httpx.AsyncClient, batch: int = 50
+) -> list[dict[str, Any]]:
+    """Look up publication ids (kind doi | pmid | pmcid) in Europe PMC, `batch` per OR
+    query. One row per id found: {id_type, id, pmid, source, epmc_id, doi, title,
+    pub_year}; ids Europe PMC doesn't know are left out."""
+    field = _ID_FIELD[kind]
+    want = {i.lower(): i for i in ids}
+    out: dict[str, dict[str, Any]] = {}
+    for n in range(0, len(ids), batch):
+        # DOIs need quotes; quoted PMIDs and PMCIDs match nothing
+        q = '"{}"' if kind == "doi" else "{}"
+        terms = " OR ".join(f"{field}:{q.format(i)}" for i in ids[n : n + batch])
+        query = f"({terms}) AND SRC:MED" if kind == "pmid" else f"({terms})"
+        async for r in search(query, page_size=1000, client=client):
+            key = {"doi": r.get("doi"), "pmid": r.get("pmid"), "pmcid": r.get("pmcid")}[kind]
+            key = (key or "").lower()
+            # prefer MED records (they have a PMID) over preprint/other duplicates
+            if key in want and (key not in out or (r.get("pmid") and not out[key]["pmid"])):
+                out[key] = {
+                    "id_type": kind,
+                    "id": want[key],
+                    "pmid": r.get("pmid"),
+                    "source": r["source"],
+                    "epmc_id": str(r["id"]),
+                    "doi": (r.get("doi") or "").lower() or None,
+                    "title": r.get("title"),
+                    "pub_year": int(r["pubYear"]) if r.get("pubYear") else None,
+                }
+    return list(out.values())

@@ -133,9 +133,9 @@ transaction (spec descriptions become column comments) and recreates the
 |---|---|---|---|
 | paper | `pmid:<pmid>` (else `epmc:<source>:<id>`) | `analytics.publications`, `raw.icite_citing_pubs`, `raw.epmc_papers`, `analytics.pubsearch_current` | `pub_year`, `cfde_awardee`, `sources` |
 | grant | `grant:<core project number>` | `raw.reporter_projects` (CFDE), `raw.reporter_citing_projects`, grant ids on Europe PMC records, C2M2 projects, the 4DN API | `cfde`, `activity_code`, `agency_code`, `organization`, `org_country`, `fiscal_year`, `cfde_data_producer` |
-| dataset | `dataset:<identifier>` (`doi:…`, `mw:ST…`, `lincs:LDG-…`, `exrna:…`, `4dn:…`, `gtex:…`, `geo:GSE…`, `dbgap:phs…`, `bioproject:PRJ…`, `sra:SRP…`) | `raw.dataset_mentions`, every dataset-grade C2M2 collection (not GlyGen, IDG, Kids First, HMP), the 4DN API's sets, experiments and GEO/SRA/ENCODE records, CFDE programs' [repository datasets](#repository-datasets-114) | `identifier`, `resource`, `in_c2m2`, `c2m2_dcc_id` |
+| dataset | `dataset:<identifier>` (`doi:…`, `mw:ST…`, `lincs:LDG-…`, `exrna:…`, `4dn:…`, `gtex:…`, `geo:GSE…`, `dbgap:phs…`, `bioproject:PRJ…`, `sra:SRP…`) | `raw.dataset_mentions`, every dataset-grade C2M2 collection (not GlyGen, IDG, Kids First, HMP), the 4DN API's sets, experiments and GEO/SRA/ENCODE records, CFDE programs' [repository datasets](#repository-datasets-114), every Metabolomics Workbench study and project and every SPARC dataset ([#98, #99](#metabolomics-workbench-and-sparc-deposit-records-98-99)) | `identifier`, `resource`, `in_c2m2`, `c2m2_dcc_id` |
 | resource | `resource:<slug>` | `raw.dataset_mentions`; repositories (`dbgap`, `geo`, `bioproject`, `sra`) and CFDE programs (C2M2 DCC slug: `gtex`, `kidsfirst`, …) from repository datasets | — |
-| person | `person:orcid:<ORCID>` when the author record has one, else `person:name:<last name> <first initial>` | authors (iCite, Europe PMC), RePORTER PIs, dbGaP requesters (name-keyed) | `orcid`, `method` (orcid \| name) |
+| person | `person:orcid:<ORCID>` when the author or contributor record has one, else `person:name:<last name> <first initial>` | authors (iCite, Europe PMC), RePORTER PIs, dbGaP requesters (name-keyed), dataset contributors | `orcid`, `method` (orcid \| name) |
 | org | `org:ror:<id>` when ROR chose a match, else `org:<lower-cased name>` | author affiliations, RePORTER organizations, dbGaP requester institutions, `raw.ror_affiliation_match` (else the dbGaP run's own ROR matches) | `ror_id`, `country` |
 
 ## Edges
@@ -148,14 +148,14 @@ transaction (spec descriptions become column comments) and recreates the
 | affiliated | person → org | `paper`, `country` (one edge per paper; `ncbi:dbgap` rows: the requester's institution, `paper` null) |
 | pi_of | person → grant | `nih_profile_id` |
 | held_by | grant → org | `country` |
-| mentions | paper → dataset | `relation` (deposit \| reuse \| mixed \| reference \| unclear), `sections`; also 4DN's own links (`dcc_api:4dn`: `produced_in_pub` = deposit, other `publications_of_set` = reuse) |
+| mentions | paper → dataset | `relation` (deposit \| reuse \| mixed \| reference \| unclear), `sections`; also 4DN's own links (`dcc_api:4dn`: `produced_in_pub` = deposit, other `publications_of_set` = reuse); the deposit paper a Metabolomics Workbench or SPARC record names (`dcc_api:metabolomics`, `dcc_api:sparc`, relation `deposit`) |
 | hosted_by | dataset → resource | — |
-| dataset_funded_by | dataset → grant | asserted by C2M2 / the 4DN API, or derived from deposit papers (see [Edge provenance](#edge-provenance)) |
+| dataset_funded_by | dataset → grant | asserted by C2M2 / the 4DN API / exRNA / Metabolomics Workbench funding statements, or derived from deposit papers (see [Edge provenance](#edge-provenance)) |
 | same_as | name-keyed person → ORCID-keyed person | `n_orcids` (see [People](#people)) |
 | part_of | dataset → dataset | 4DN experiment → experiment set, experiment set → GEO/SRA/ENCODE record; GEO series / SRA study → BioProject, SubSeries → SuperSeries (`ncbi:geo`, `ncbi:sra`) |
 | attributed_to | dataset → resource (program) | repository dataset → CFDE program, one row per seed route (`method`) |
-| created | person → dataset | HuBMAP / SenNet contributors, DataCite creators, exRNA PIs ([DCC deposit records](#dcc-deposit-records-118)) |
-| derived_from | dataset → dataset | HuBMAP / SenNet processing provenance (`evidence.creation_action`) |
+| created | person → dataset | HuBMAP / SenNet contributors, DataCite creators, exRNA PIs ([DCC deposit records](#dcc-deposit-records-118)), SPARC contributors |
+| derived_from | dataset → dataset | HuBMAP / SenNet processing provenance (`evidence.creation_action`); SPARC `IsDerivedFrom` |
 | requested_access | person → dataset (dbGaP study) | `project_title`, `approval_date`, `request_status`, `organization`, `dbgap_version`; one row per published request ([dbGaP requesters](#dbgap-approved-requesters-115)) |
 
 ## Repository datasets (#114)
@@ -279,6 +279,66 @@ institution, 409 loose (16.0%); GTEx 245 / 394 of 2,232.
 Limits: ROR's matcher still makes confident mistakes on company names (`MODERNA
 THERAPEUTICS, INC.` → NA Vaccine Institute); the name key collides for common names, so
 use `strict_org` or the ORCID route for counts that matter.
+
+## Metabolomics Workbench and SPARC deposit records (#98, #99)
+
+Each repository's own record of every deposit: a complete deposit count, depositors and
+funders straight from the source, and the deposit paper the depositor names (ground truth
+for the heuristic `deposit` label). Two staged sources, polite and cached:
+
+```bash
+uv run python -m cfde_atlas_etl.flows.mw_studies   # ~2 min weekly; ~8 min cold
+uv run python -m cfde_atlas_etl.flows.pennsieve    # ~3 min
+```
+
+| staged file | content | rows (2026-12-10) |
+|---|---|---|
+| `metabolomics_workbench/studies` | REST summary of every public study + its mwTab header (verbatim and parsed: PROJECT_ID, PR:/ST:INSTITUTE, PR:FUNDING_SOURCE, publication fields), and the DOIs / PMIDs / PMCIDs / NIH award strings found in it. Headers are re-fetched only for new or revised studies (`version`, `revision_no`, `release_date`). | 4,771 |
+| `metabolomics_workbench/project_dois` | DataCite DOIs under 10.21228; the title names the project or study | 8,839 |
+| `metabolomics_workbench/publications`, `pennsieve/publications` | publication ids as Europe PMC resolves them (PMID, else Europe PMC id) | 114, 149 |
+| `metabolomics_workbench/ror` | institute strings matched by ROR's affiliation API (`sources.ror.match`) | 1,048 |
+| `pennsieve/datasets` | every public Pennsieve dataset, full Discover JSON, `sparc` flag | 696 (421 SPARC) |
+| `*/deposits.parquet` | one row per study / SPARC dataset: the issue's `analytics.mw_deposits` and `analytics.sparc_deposits` | 4,771 / 421 |
+
+`mw_studies/deposits.parquet`: project, project and study DOIs, institute with ROR id and
+country, contact, funding statement, NIH core projects and ICs, `funder_class` (`nih`: an
+award number parsed; `nih_no_award_id`: NIH or an IC named; `other`; `none_stated`), dates,
+license, the paper node ids. `pennsieve/deposits.parquet`: DOI, dates, organization, owner
+(ORCID), contributor counts, the NIH SPARC sponsorship flag, publication DOIs by DataCite
+relationship type, the IsDescribedBy paper node ids.
+
+The build (`shared/50_deposit_records.sql`) adds, all `knowledge_assertion`:
+
+- **dataset** nodes for every MW study (`dataset:mw:ST…`) and project (`dataset:mw:PR…`),
+  every SPARC dataset (`dataset:doi:10.26275/…`) and the DOIs SPARC datasets derive from.
+- **mentions**, relation `deposit`: 143 study → paper pairs (103 papers, 139 studies) from
+  `dcc_api:metabolomics` and 178 (128 papers, 171 datasets) from `dcc_api:sparc`; they feed
+  `deposit_paper-v1`. `method` says how the paper was found (null: the record gives the
+  PMID; `doi-epmc` / `pmcid-epmc`: Europe PMC resolved it).
+- **dataset_funded_by** MW study → grant from the NIH award numbers in PR:FUNDING_SOURCE
+  (`dcc_api:metabolomics`, 1,058 links, 482 studies). For MW studies: 902 links asserted
+  only, 3,099 inferred only, 156 both.
+- **part_of** MW study → project (4,416; 355 older mwTab headers carry no PROJECT_ID).
+- **created** SPARC contributor → dataset (`dcc_api:sparc`, 2,939, 2,121 ORCID-keyed) and
+  **derived_from** SPARC dataset → dataset (`IsDerivedFrom`, 49).
+- **hosted_by** for all of them (`resource:metabolomics`, `resource:sparc`).
+
+What the records hold (2026-12-10):
+
+- MW: 4,771 studies in 2,848 projects; 3,910 institutes matched to ROR (645 orgs, 58
+  countries, 1,426 studies outside the US). Funding: 482 studies name an NIH award, 226
+  name NIH without one, 422 other funders, 3,641 none (PR:FUNDING_SOURCE is optional).
+  Only 490 studies list a publication, 155 with an id (DOI, PMID or PMCID); free-text
+  citations without one aren't matched.
+- SPARC: 172 of 421 datasets have an IsDescribedBy paper, 171 resolved; 149 carry the NIH
+  SPARC Program sponsorship.
+- Against the heuristic labels, at the same (paper, dataset) pair: the full-text scan
+  finds 10 of 143 MW pairs (all labeled `deposit`) and 15 of 178 SPARC pairs (7
+  `deposit`). Most stated deposit papers aren't open access in Europe PMC or cite the
+  project id or DOI rather than the study; roll up through `part_of` before scoring.
+
+Not done: SPARC version DOIs (Pennsieve mints one per version; older ones mentioned in
+papers don't join the dataset node) and Pennsieve download metrics.
 
 ## Size (2026-12-08)
 

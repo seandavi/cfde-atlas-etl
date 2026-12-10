@@ -15,6 +15,21 @@ WITH ids AS (
     -- DCC deposit records (#118): HuBMAP / SenNet datasets and collections, exRNA analyses
     -- and studies, and the repository records they name
     SELECT identifier, resource, name, source, fetched_at FROM dcc_dataset
+    UNION ALL
+    -- DCC deposit records (#98, #99): every Metabolomics Workbench study and project, every
+    -- SPARC dataset on Pennsieve and the datasets they derive from
+    SELECT 'mw:' || study_id, 'metabolomics', summary.study_title, 'metabolomics_workbench', as_of
+    FROM mw_studies
+    UNION ALL
+    SELECT 'mw:' || project_id, 'metabolomics', any_value(project_title), 'metabolomics_workbench',
+           max(as_of)
+    FROM mw_studies WHERE project_id IS NOT NULL GROUP BY project_id
+    UNION ALL
+    SELECT identifier, 'sparc', name, 'pennsieve', as_of FROM sparc_datasets
+    UNION ALL
+    SELECT dst_identifier, CASE WHEN dst_identifier LIKE 'doi:10.26275/%' THEN 'sparc' END, NULL,
+           'pennsieve', as_of
+    FROM sparc_derived_from
 ),
 c2m2 AS (
     SELECT identifier, dcc_id, name FROM pg.analytics.c2m2_dataset_ids

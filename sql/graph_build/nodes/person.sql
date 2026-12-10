@@ -13,6 +13,9 @@ WITH p AS (
     UNION ALL
     -- dbGaP approved requesters (#115), name-keyed
     SELECT person, person, NULL, 'dbgap_requesters', as_of FROM dbgap_requests
+    UNION ALL
+    -- SPARC dataset contributors (#99)
+    SELECT person, name_key, orcid, 'pennsieve', as_of FROM sparc_contributors
 )
 SELECT person AS node_id,
        substr(mode(name_key ORDER BY name_key), length('person:name:') + 1) AS label,

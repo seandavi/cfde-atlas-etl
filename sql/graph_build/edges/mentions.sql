@@ -49,3 +49,16 @@ SELECT 'pmid:' || unnest(pmids) AS src, 'dataset:' || identifier AS dst,
        'manual_agent' AS agent_type, NULL::VARCHAR AS method, fetched_at AS as_of,
        to_json({field: 'Reference'}) AS evidence, NULL::VARCHAR[] AS derived_from
 FROM exrna_analysis
+UNION ALL BY NAME
+-- Metabolomics Workbench and SPARC/Pennsieve (#98, #99): the DCC's record names the deposit
+-- paper (mwTab PR:/ST:PUBLICATIONS; externalPublications IsDescribedBy). One row per (paper,
+-- dataset, source); a record giving the PMID wins over a DOI or PMCID Europe PMC resolved.
+SELECT paper_id AS src, 'dataset:' || identifier AS dst, 'deposit' AS relation,
+       NULL::VARCHAR[] AS sections, pks AS primary_knowledge_source,
+       'knowledge_assertion' AS knowledge_level, 'manual_agent' AS agent_type,
+       CASE WHEN bool_or(method IS NULL) THEN NULL ELSE min(method) END AS method,
+       max(as_of) AS as_of,
+       to_json({ids: list_sort(list(DISTINCT id_type || ':' || id))}) AS evidence,
+       NULL::VARCHAR[] AS derived_from
+FROM deposit_records
+GROUP BY paper_id, identifier, pks
