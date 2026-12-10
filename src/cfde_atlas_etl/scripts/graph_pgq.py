@@ -64,7 +64,7 @@ CREATE OR REPLACE TABLE uses AS
 -- Every edge row with its provenance (not deduped), for route comparisons.
 CREATE OR REPLACE TABLE edge_routes AS
     SELECT regexp_extract(filename, '([^/]+)\.parquet$', 1) AS kind, edge_id, src, dst,
-           primary_knowledge_source, knowledge_level, agent_type, method
+           primary_knowledge_source, knowledge_level, agent_type, method, relation
     FROM read_parquet('{d}/edges/*.parquet', filename = true, union_by_name = true);
 """
 

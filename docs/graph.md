@@ -131,10 +131,10 @@ transaction (spec descriptions become column comments) and recreates the
 
 | kind | node_id | from | props |
 |---|---|---|---|
-| paper | `pmid:<pmid>` (else `epmc:<source>:<id>`) | `analytics.publications`, `raw.icite_citing_pubs`, `raw.epmc_papers`, `analytics.pubsearch_current` | `pub_year`, `cfde_awardee`, `sources` |
+| paper | `pmid:<pmid>` (else `epmc:<source>:<id>`) | `analytics.publications`, `raw.icite_citing_pubs`, `raw.epmc_papers`, `analytics.pubsearch_current`, [portal publication lists](#portal-curated-publication-lists-116) | `pub_year`, `cfde_awardee`, `sources` |
 | grant | `grant:<core project number>` | `raw.reporter_projects` (CFDE), `raw.reporter_citing_projects`, grant ids on Europe PMC records, C2M2 projects, the 4DN API | `cfde`, `activity_code`, `agency_code`, `organization`, `org_country`, `fiscal_year`, `cfde_data_producer` |
 | dataset | `dataset:<identifier>` (`doi:…`, `mw:ST…`, `lincs:LDG-…`, `exrna:…`, `4dn:…`, `gtex:…`, `geo:GSE…`, `dbgap:phs…`, `bioproject:PRJ…`, `sra:SRP…`) | `raw.dataset_mentions`, every dataset-grade C2M2 collection (not GlyGen, IDG, Kids First, HMP), the 4DN API's sets, experiments and GEO/SRA/ENCODE records, CFDE programs' [repository datasets](#repository-datasets-114), every Metabolomics Workbench study and project and every SPARC dataset ([#98, #99](#metabolomics-workbench-and-sparc-deposit-records-98-99)) | `identifier`, `resource`, `in_c2m2`, `c2m2_dcc_id` |
-| resource | `resource:<slug>` | `raw.dataset_mentions`; repositories (`dbgap`, `geo`, `bioproject`, `sra`) and CFDE programs (C2M2 DCC slug: `gtex`, `kidsfirst`, …) from repository datasets | — |
+| resource | `resource:<slug>` | `raw.dataset_mentions`; repositories (`dbgap`, `geo`, `bioproject`, `sra`) and CFDE programs (C2M2 DCC slug: `gtex`, `kidsfirst`, …) from repository datasets; programs named by [portal publication lists](#portal-curated-publication-lists-116) (`impc`, `bridge2ai`, `smaht`, `udn`, `h3africa`, …) | — |
 | person | `person:orcid:<ORCID>` when the author or contributor record has one, else `person:name:<last name> <first initial>` | authors (iCite, Europe PMC), RePORTER PIs, dbGaP requesters (name-keyed), dataset contributors | `orcid`, `method` (orcid \| name) |
 | org | `org:ror:<id>` when ROR chose a match, else `org:<lower-cased name>` | author affiliations, RePORTER organizations, dbGaP requester institutions, `raw.ror_affiliation_match` (else the dbGaP run's own ROR matches) | `ror_id`, `country` |
 
@@ -156,6 +156,7 @@ transaction (spec descriptions become column comments) and recreates the
 | attributed_to | dataset → resource (program) | repository dataset → CFDE program, one row per seed route (`method`) |
 | created | person → dataset | HuBMAP / SenNet contributors, DataCite creators, exRNA PIs ([DCC deposit records](#dcc-deposit-records-118)), SPARC contributors |
 | derived_from | dataset → dataset | HuBMAP / SenNet processing provenance (`evidence.creation_action`); SPARC `IsDerivedFrom` |
+| uses | paper → resource | `consortium`; a program's curated publication list includes the paper ([#116](#portal-curated-publication-lists-116)) |
 | requested_access | person → dataset (dbGaP study) | `project_title`, `approval_date`, `request_status`, `organization`, `dbgap_version`; one row per published request ([dbGaP requesters](#dbgap-approved-requesters-115)) |
 
 ## Repository datasets (#114)
@@ -279,6 +280,61 @@ institution, 409 loose (16.0%); GTEx 245 / 394 of 2,232.
 Limits: ROR's matcher still makes confident mistakes on company names (`MODERNA
 THERAPEUTICS, INC.` → NA Vaccine Institute); the name key collides for common names, so
 use `strict_org` or the ORCID route for counts that matter.
+
+## Portal-curated publication lists (#116)
+
+Programs curate "papers using our data". The ID scan can't see most of this reuse (papers
+order KOMP mice or cite "LINCS L1000", not an accession), and the lists are ground truth
+for the reuse classifier. One staged source per list, `<program>_publications`, with
+`records.ndjson.gz` (the list as fetched, whole) and `uses.ndjson.gz` (the edge rows):
+
+```bash
+uv run python -m cfde_atlas_etl.flows.portal_publications             # all five
+uv run python -m cfde_atlas_etl.flows.portal_publications lincs hubmap # some
+```
+
+| list | source | rows → `uses` | `consortium` |
+|---|---|---|---|
+| `impc` | IMPC/KOMP2 publications API, `status = reviewed` only (false positives and pending dropped); evidence: alleles and their projects (KOMP, EUCOMM, …), so the KOMP2 subset is a filter | paper → `resource:impc` | `consortiumPaper` |
+| `lincs` | LINCS `api/v1/publications`; evidence: activity flags (dataAnalysis, signatureGeneration, …) | paper → `resource:lincs` | `centerPub` |
+| `cfde_workbench` | records embedded in `cfde.cloud/info/publications`, one row per DCC tag; evidence: landmark, R03 grant numbers, keywords. Records with no DCC tag (R03- or center-only) give no row | paper → `resource:<dcc slug>` | null |
+| `hubmap` | HuBMAP `Publication` entities; evidence: HuBMAP id, collection DOI, number of ancestor entities | paper → `resource:hubmap` | null |
+| `kidsfirst` | Kids First portal posts (title and abstract only), matched to Europe PMC by exact normalized title (`method` `epmc_title_exact-v1`, `prediction` / `automated_agent`); `title_matches.ndjson.gz` caches the matches between runs | paper → `resource:kidsfirst` | null |
+
+All edges are `primary_knowledge_source` `dcc_api:<list>`; the lists that give a PMID or
+DOI are `knowledge_assertion` / `manual_agent`. A paper without a PMID is looked up in
+Europe PMC by DOI and keyed by its PMID or Europe PMC id (`epmc:PPR:…` for preprints);
+papers Europe PMC doesn't know are counted in the run's manifest (`dois_looked_up`,
+`dois_resolved`) and get no edge. Listed papers become paper nodes (title and year from
+the list, else Europe PMC) with source `<list>_publications`; they get no new iCite or
+RePORTER enrichment. Resource-level only: HuBMAP's ancestor datasets and IMPC's alleles
+stay in `evidence`.
+
+2026-12-10 (IMPC: API down all day, HTTP 503; staged when it is back):
+
+| list | records | papers with an edge | new paper nodes | CFDE-awardee papers | outside |
+|---|---|---|---|---|---|
+| lincs | 537 | 520 (33 of 48 DOI-only resolved) | 370 | 17 | 295 |
+| kidsfirst | 340 | 331 (333 of 340 titles matched) | 216 | 10 | — |
+| cfde_workbench | 107 | 64 (80 rows over 19 DCCs; 8 of 9 DOI-only resolved) | 19 | 31 | — |
+| hubmap | 16 | 16 | 3 | 3 | — |
+
+`sql/graph/05_curated_vs_mined_reuse.sql` compares each list with the dataset mentions,
+per resource (`mentioned`: the full-text scan finds the paper mentioning one of the
+resource's datasets; `any_route`: any `mentions` edge, repository links included):
+
+| list → resource | curated | any_route | mentioned | of those reuse/mixed | scan's reuse/mixed papers | not on the list |
+|---|---|---|---|---|---|---|
+| lincs → lincs | 520 | 60 | 2 | 0 | 2 | 2 |
+| kidsfirst → kidsfirst | 331 | 39 | 0 | 0 | 0 | 0 |
+| hubmap → hubmap | 16 | 8 | 7 | 3 | 10 | 7 |
+| cfde_workbench → metabolomics | 8 | 3 | 3 | 0 | 179 | 179 |
+| cfde_workbench → 4dn | 3 | 0 | 0 | 0 | 82 | 82 |
+
+The lists and the scan barely overlap: almost every listed paper is invisible to the ID
+scan (LINCS 518 of 520, Kids First all), and the scan's reuse papers are almost all
+missing from the lists. The lists are mostly reuse the scan can't see, not a check on its
+labels; only HuBMAP's 7 overlapping papers say anything about label precision.
 
 ## Metabolomics Workbench and SPARC deposit records (#98, #99)
 
