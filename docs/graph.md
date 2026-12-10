@@ -125,7 +125,7 @@ transaction (spec descriptions become column comments). `graph.nodes`/`graph.edg
 | grant | `grant:<core project number>` | `raw.reporter_projects` (CFDE), `raw.reporter_citing_projects`, grant ids on Europe PMC records | `cfde`, `activity_code`, `agency_code`, `organization`, `org_country`, `fiscal_year` |
 | dataset | `dataset:<identifier>` (`doi:…`, `mw:ST…`, `lincs:LDG-…`, `exrna:…`, `4dn:…`) | `raw.dataset_mentions` | `identifier`, `resource`, `in_c2m2`, `c2m2_dcc_id` |
 | resource | `resource:<slug>` | `raw.dataset_mentions` | — |
-| person | `person:<last name> <first initial>` | authors (iCite, Europe PMC), RePORTER PIs | `orcids` |
+| person | `person:orcid:<ORCID>` when the author record has one, else `person:name:<last name> <first initial>` | authors (iCite, Europe PMC), RePORTER PIs | `orcid`, `method` (orcid \| name) |
 | org | `org:ror:<id>` when ROR chose a match, else `org:<lower-cased name>` | author affiliations, RePORTER organizations, `raw.ror_affiliation_match` | `ror_id`, `country` |
 
 ## Edges
@@ -141,6 +141,7 @@ transaction (spec descriptions become column comments). `graph.nodes`/`graph.edg
 | mentions | paper → dataset | `relation` (deposit \| reuse \| mixed \| reference \| unclear), `method`, `sections` |
 | hosted_by | dataset → resource | — |
 | dataset_funded_by | dataset → grant | graph files only: derived from deposit papers (see [Edge provenance](#edge-provenance)) |
+| same_as | name-keyed person → ORCID-keyed person | graph files only: `method`, `n_orcids` (see [People](#people)) |
 
 ## Size (2026-12-08)
 
@@ -157,11 +158,9 @@ transaction (spec descriptions become column comments). `graph.nodes`/`graph.edg
 
 ## Known limits (v1 keys)
 
-- **People** are keyed by last name and first initial, so common names collide
-  (`person:wang y`) and one person with name variants splits. ORCIDs from Europe PMC are
-  kept in `props.orcids` but are not the key, because iCite authors have no ORCIDs.
-  Fine for "does the reuse paper share an author with the deposit paper", rough for
-  counting people.
+- **People** without an ORCID on the author record (all iCite-only authors, RePORTER
+  PIs) are keyed by name, so common names collide (`person:name:wang y`) and name
+  variants split. See [People](#people) for ORCID keys and `same_as`.
 - **Organizations** are ROR organizations (#89) wherever ROR's affiliation matcher
   chose one for the exact affiliation string (`raw.ror_affiliation_match`, filled by
   `flows.ror_match`, most frequent strings first, `ROR_MATCH_LIMIT` per run). Unmatched
@@ -176,6 +175,40 @@ transaction (spec descriptions become column comments). `graph.nodes`/`graph.edg
   `graph.core_project()`. Non-NIH awards are dropped.
 - **Dataset relations** are the `heuristic-v1` keyword labels from #86: a triage
   signal, not a verdict.
+
+## People
+
+Since #113 a person is keyed by ORCID (`person:orcid:<ORCID>`) when the Europe PMC author
+record carries a well-formed one, else by name (`person:name:<last name> <first initial>`,
+the old key with a `name:` prefix). `authored` and `affiliated` follow the author record,
+`pi_of` stays name-keyed. `same_as` edges link a name key to an ORCID key, one row per
+method:
+
+| method | primary_knowledge_source | knowledge_level | meaning |
+|---|---|---|---|
+| `orcid_author_record` | `epmc` | knowledge_assertion | an author record carries the ORCID under that name key (evidence: papers) |
+| `coauthor_overlap-v1` | `cfde-atlas:inferred` | prediction | and the two share a coauthor name key (papers with ≤ 50 authors) |
+| `institution_overlap-v1` | `cfde-atlas:inferred` | prediction | and they share an org (`affiliated`, or `held_by` of a grant the name is PI of) |
+
+`n_orcids` is the number of ORCIDs a name key links to: 1 means no other ORCID-holder
+has that name key. The assertion row says the ORCID person goes by that name, not that
+every paper of the name node is theirs, so choose:
+
+- **strict**: ignore `same_as`; every node is a person (ORCIDs never merge, names may
+  still collide or split).
+- **loose**: merge a name node into its ORCID when `n_orcids = 1`, or also require a
+  prediction row to agree.
+
+Build 2026-12-10, against main built from the same data: person nodes 105,164 (all name keys) →
+134,477 (48,993 ORCID + 85,484 name; 19,680 name keys disappear because every record
+under them has an ORCID). 69,305 of 298,876 `authored` and 66,657 of 286,321 `affiliated`
+rows move to ORCID nodes; both gain rows (+451, +276) where two authors of one paper
+shared a name key and are now told apart by ORCID. `pi_of` is unchanged but for the
+prefix, and every other kind is row-identical. `same_as`: 29,335 `orcid_author_record`
+rows over 16,460 name keys (13,388 with `n_orcids = 1`), 18,572 coauthor and 11,269
+institution rows; 8,777 name keys have `n_orcids = 1` and a prediction row. Q2 below
+moves three reuse papers from self to outside (4dn 1, metabolomics 2) under strict
+identity: an author may hold an ORCID on one paper and not the other.
 
 ## Graph-pattern queries with DuckPGQ (#88)
 

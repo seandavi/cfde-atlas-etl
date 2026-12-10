@@ -170,9 +170,6 @@ slots:
     description: True when the identifier appears in a DCC's C2M2 submission.
   c2m2_dcc_id:
     description: DCC whose C2M2 holds the identifier.
-  orcids:
-    multivalued: true
-    description: ORCIDs seen on Europe PMC author records (not part of the key).
   ror_id:
     slot_uri: schema:identifier
     description: ROR URL when the node is a ROR organization.
@@ -197,6 +194,14 @@ slots:
   sections:
     multivalued: true
     description: Paper sections the identifier was found in.
+  # --- person identity (#113)
+  orcid:
+    description: ORCID (bare, e.g. 0000-0002-1825-0097) of an ORCID-keyed person; null for name-keyed people.
+  n_orcids:
+    range: integer
+    description: >-
+      Number of ORCID-keyed people the name-keyed person (src) has a same_as edge to; 1 means
+      the name key is unambiguous among people with ORCIDs, more means it pools several.
 
 classes:
   Node:
@@ -261,12 +266,20 @@ classes:
       id_scheme: "resource:<slug>, e.g. resource:hubmap"
   Person:
     is_a: Node
-    description: "An author or principal investigator. v1 key: common names collide, name variants split."
+    description: >-
+      An author or principal investigator: keyed by ORCID when the author record has one,
+      else by name (common names collide, name variants split). same_as edges link name
+      keys to ORCID keys.
     related_mappings: [biolink:Agent, schema:Person]
     id_prefixes: [person]
     annotations:
-      id_scheme: "person:<lower-cased last name> <first initial>"
-    slots: [orcids]
+      id_scheme: "person:orcid:<ORCID> when the author record has one, else person:name:<lower-cased last name> <first initial>"
+    slots: [orcid, method]
+    slot_usage:
+      label:
+        description: The name key (lower-cased last name and first initial); for an ORCID, the most frequent one.
+      method:
+        description: "How the node was keyed: orcid | name."
   Org:
     is_a: Node
     description: An institution, a ROR organization when ROR matched the affiliation string.
@@ -370,3 +383,19 @@ classes:
     slot_usage:
       src: {range: Dataset}
       dst: {range: Grant}
+  SameAs:
+    is_a: Edge
+    description: >-
+      A name-keyed person (src) may be an ORCID-keyed person (dst) (#113). One row per
+      method: orcid_author_record (epmc, knowledge_assertion: an author record carries the
+      ORCID under that name key), coauthor_overlap-v1 and institution_overlap-v1
+      (cfde-atlas:inferred, prediction: the two also share a coauthor name key or an org).
+      Strict identity ignores same_as; loose identity follows it, ideally where n_orcids = 1
+      or a prediction row agrees.
+    related_mappings: [biolink:same_as]
+    slots: [n_orcids]
+    slot_usage:
+      src: {range: Person}
+      dst: {range: Person}
+      method:
+        description: "orcid_author_record | coauthor_overlap-v1 | institution_overlap-v1."

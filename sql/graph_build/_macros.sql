@@ -7,11 +7,18 @@ CREATE OR REPLACE MACRO initcap(s) AS
     array_to_string(list_transform(regexp_extract_all(s, '[\pL\pN]+|[^\pL\pN]+'),
                                    w -> upper(left(w, 1)) || lower(substr(w, 2))), '');
 
+-- Person keys (#113): person:orcid:<ORCID> when the record carries a well-formed ORCID,
+-- else person:name:<last name> <first initial> (graph.person_key() plus the name: prefix).
 CREATE OR REPLACE MACRO person_key(last_name, first_name) AS
     CASE WHEN NULLIF(trim(last_name), '') IS NULL THEN NULL ELSE
-        'person:' || lower(regexp_replace(trim(last_name), '\s+', ' ', 'g'))
+        'person:name:' || lower(regexp_replace(trim(last_name), '\s+', ' ', 'g'))
         || COALESCE(' ' || lower(left(NULLIF(trim(first_name), ''), 1)), '')
     END;
+
+-- Bare ORCID (0000-0002-1825-0097) from a bare or URL form; null when malformed
+-- (Europe PMC has a few with the check digit cut off). ponytail: no checksum check.
+CREATE OR REPLACE MACRO orcid(s) AS
+    NULLIF(upper(regexp_extract(s, '(\d{4}-\d{4}-\d{4}-\d{3}[\dXx])(\D|$)', 1)), '');
 
 CREATE OR REPLACE MACRO org_name(affiliation) AS (
     SELECT lower(regexp_replace(regexp_replace(seg, '^[\s\x{00a0}.]+|[\s\x{00a0}.]+$', '', 'g'),

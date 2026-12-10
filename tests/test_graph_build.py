@@ -144,3 +144,46 @@ def test_edge_id_is_stable_hash_of_kind_and_key() -> None:
         f"SELECT {sql} = md5('cites|a|b|') FROM (SELECT 'a' AS src, 'b' AS dst, NULL AS method)"
     ).fetchone()
     assert got == (True,)
+
+
+def test_person_keys_and_same_as() -> None:
+    """#113: ORCID parsing, name keys, and same_as rows per method on a tiny fixture."""
+    con = duckdb.connect()
+    con.execute((gb.SQL_DIR / "_macros.sql").read_text())
+    orcid = "SELECT orcid(?)"
+    assert con.execute(orcid, ["https://orcid.org/0000-0002-1825-009x"]).fetchone() == (
+        "0000-0002-1825-009X",
+    )
+    assert con.execute(orcid, ["0000-0003-0098-476"]).fetchone() == (None,)  # check digit cut
+    assert con.execute("SELECT person_key(' Van  Dyke ', 'jo')").fetchone() == (
+        "person:name:van dyke j",
+    )
+    # name node "wang y" (iCite paper p2 with coauthor "li x", org u1) and two ORCIDs
+    # recorded under that name: A shares the coauthor and the org, B shares neither.
+    con.execute(
+        "CREATE TABLE authorship AS SELECT *, 'epmc' AS source, now() AS fetched_at FROM (VALUES "
+        "('p1', 1, 2, 'person:orcid:A', 'person:name:wang y', 'A'), "
+        "('p1', 2, 2, 'person:name:li x', 'person:name:li x', NULL), "
+        "('p2', 1, 2, 'person:name:wang y', 'person:name:wang y', NULL), "
+        "('p2', 2, 2, 'person:name:li x', 'person:name:li x', NULL), "
+        "('p3', 1, 1, 'person:orcid:B', 'person:name:wang y', 'B')"
+        ") t(paper, position, n_authors, person, name_key, orcid)"
+    )
+    con.execute("CREATE TABLE n_person AS SELECT DISTINCT person AS node_id FROM authorship")
+    con.execute(
+        "CREATE TABLE e_affiliated AS SELECT * FROM (VALUES "
+        "('person:orcid:A', 'org:u1'), ('person:name:wang y', 'org:u1'), "
+        "('person:orcid:B', 'org:u2')) t(src, dst)"
+    )
+    con.execute("CREATE TABLE e_pi_of (src VARCHAR, dst VARCHAR)")
+    con.execute("CREATE TABLE e_held_by (src VARCHAR, dst VARCHAR)")
+    same_as = (gb.SQL_DIR / "edges" / "same_as.sql").read_text()
+    got = con.execute(
+        f"SELECT dst, method, knowledge_level, n_orcids FROM ({same_as}) ORDER BY ALL"
+    ).fetchall()
+    assert got == [
+        ("person:orcid:A", "coauthor_overlap-v1", "prediction", 2),
+        ("person:orcid:A", "institution_overlap-v1", "prediction", 2),
+        ("person:orcid:A", "orcid_author_record", "knowledge_assertion", 2),
+        ("person:orcid:B", "orcid_author_record", "knowledge_assertion", 2),
+    ]
