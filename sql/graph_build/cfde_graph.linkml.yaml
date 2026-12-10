@@ -121,7 +121,8 @@ slots:
       ncbi:sra (repository records), ncbi:dbgap (approved requesters, #115), datacite:mdc (Data Citation Corpus),
       cfde-atlas:repo_datasets (seed routes, #114), datacite (DOI metadata of a DCC's
       DataCite client, #118); for #98 / #99 dcc_api:metabolomics (Metabolomics Workbench
-      REST and mwTab) and dcc_api:sparc (Pennsieve Discover). Files keep one row per source
+      REST and mwTab) and dcc_api:sparc (Pennsieve Discover);
+      cfde-atlas:program_registry (cfde_programs.yaml, #130). Files keep one row per source
       (and method); dedupe across sources when querying.
   knowledge_level:
     slot_uri: biolink:knowledge_level
@@ -242,6 +243,27 @@ slots:
     description: >-
       IMPC list only: production projects of the alleles the paper used (KOMP, KOMP-CSD,
       KOMP-Regeneron, EUCOMM, ...); null for other lists.
+  # --- #130 CFDE program and center registry (resource nodes)
+  resource_type:
+    description: >-
+      program (a CFDE-partnered Common Fund program on cfde.cloud/info/dcc), program_component
+      (a program's sub-resource with its own C2M2 DCC, e.g. Bridge2AI's cm4ai), center (a CFDE
+      center on cfde.cloud/info/centers), repository (dbgap, geo, bioproject, sra); null for
+      other resources (mention patterns, programs not partnered with CFDE).
+  program:
+    description: Registry program id (resource:<program>) of a program or program component; null otherwise.
+  homepage:
+    description: The program's DCC portal (the first one cfde_programs.yaml lists) or the center's homepage.
+  drc_asset_types:
+    multivalued: true
+    description: >-
+      Programs: CFDE Workbench asset types (cfde.cloud/data/matrix columns: C2M2, XMT, KG
+      Assertions, Attribute Table, ETL, API, Entity Page Template, PWB Metanodes, Models, Apps
+      URL) the DCC has at least one live (not deleted) asset of, from analytics.drc_dcc_assets;
+      empty when none. Null for other resources.
+  drc_assets:
+    range: json
+    description: "Programs: live CFDE Workbench assets per asset type, e.g. {\"C2M2\": 8, \"XMT\": 6}."
 
 classes:
   Node:
@@ -311,6 +333,7 @@ classes:
     id_prefixes: [resource]
     annotations:
       id_scheme: "resource:<slug>, e.g. resource:hubmap"
+    slots: [resource_type, program, homepage, drc_asset_types, drc_assets]
   Person:
     is_a: Node
     description: >-
@@ -566,3 +589,21 @@ classes:
       dst: {range: Resource}
       method:
         description: "Null when the list gives the paper's PMID or DOI; epmc_title_exact-v1 for Kids First title matches."
+
+  # --- #130 CFDE program and center registry
+  ResourceFundedBy:
+    is_a: Edge
+    description: >-
+      A CFDE program or center is funded by a grant, as the registry
+      (src/cfde_atlas_etl/cfde_programs.yaml, cfde-atlas:program_registry) curates it from
+      cfde.cloud/info/dcc, cfde.cloud/info/centers and NIH RePORTER. evidence role: dcc (the
+      program's data coordinating / resource center), cfde_engagement (the DCC's CFDE
+      engagement award) or center (the CFDE center's award). Same predicate as funded_by,
+      for resource -> grant; papers and tools attribute to a center or program through the
+      grants they acknowledge.
+    related_mappings: [schema:funding]
+    slot_usage:
+      src: {range: Resource}
+      dst: {range: Grant}
+      evidence:
+        description: "{role: dcc | cfde_engagement | center}."

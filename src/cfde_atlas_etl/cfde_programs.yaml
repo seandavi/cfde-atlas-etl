@@ -1,0 +1,285 @@
+# CFDE program and center registry (#130): the single source for which Common Fund programs
+# partner with CFDE, their resource:<id> graph nodes, C2M2 DCC slugs, CFDE Workbench (DRC)
+# names, portals, grants and name variants. Read by cfde_atlas_etl.cfde_programs (the graph's
+# program/center nodes, program_users, experiments/reuse, scripts/stage_repo_datasets.py).
+# flows.cfde_programs re-fetches the source pages and warns when they list programs or
+# centers that are not here (or drop ones that are). Hand-curated; the diff is the audit trail.
+#
+# Programs
+#   id        resource:<id> node in the graph; stable, the C2M2 DCC slug where there is one
+#   name      short name (also the experiments/reuse program name)
+#   full_name name on the CFDE Workbench (current_dccs.tsv label)
+#   drc       CFDE Workbench DCC short_label: cfde.cloud/info/dcc/<drc>, the DRC asset folder
+#   c2m2      C2M2 DCC slugs whose datasets are the program's (none: no C2M2 loaded)
+#   components  sub-resources with their own C2M2 DCC (Bridge2AI's data generation projects):
+#             id (resource:<id>), name, reporter_title_re
+#   portals   DCC portal URLs (the first is the one cfde.cloud/info/dcc links)
+#   grants    core project numbers and their role:
+#               dcc              the program's data coordinating / resource center
+#               cfde_engagement  the DCC's CFDE engagement (OT2/U24 OD) award
+#             found by RePORTER project-title search, 2026-12-10 (not exhaustive: the
+#             coordinating-center awards a title search finds)
+#   names     name variants (portal domains included) for text matching
+#   reporter_title_re  case-sensitive regex over RePORTER project titles: the program's grant
+#             set in scripts/stage_repo_datasets.py and experiments/reuse (null: not used)
+#
+# Centers: the CFDE centers on cfde.cloud/info/centers (info.cfde.cloud), each with its grant.
+# The sixth CFDE "center", the DCCs, are the programs above.
+
+source: https://cfde.cloud/info/dcc
+centers_source: https://cfde.cloud/info/centers
+checked: 2026-12-10
+
+programs:
+  - id: 4dn
+    name: 4DN
+    full_name: 4D Nucleome
+    drc: 4DN
+    c2m2: [4dn]
+    portals: [https://www.4dnucleome.org/, https://data.4dnucleome.org/]
+    grants:
+      - {core: U01CA200059, role: dcc}
+      - {core: OT2OD032119, role: cfde_engagement}
+    names: [4DN, 4D Nucleome, 4dnucleome.org]
+    reporter_title_re: '4D Nucleome|\b4DN\b'
+
+  - id: a2cps
+    name: A2CPS
+    full_name: Acute to Chronic Pain Signatures
+    drc: A2CPS
+    c2m2: []
+    portals: [https://a2cps.org/]
+    grants:
+      # Data Integration and Resource Center (JHU), also in config.yaml core_projects
+      - {core: U54DA049110, role: dcc}
+    names: [A2CPS, Acute to Chronic Pain Signatures, a2cps.org]
+    reporter_title_re: 'A2CPS|Acute to Chronic Pain Signatures'
+
+  - id: bridge2ai
+    name: Bridge2AI
+    full_name: Bridge to Artificial Intelligence
+    drc: Bridge2AI
+    c2m2: [cm4ai, b2ai_voice]
+    components:
+      - id: cm4ai
+        name: Bridge2AI-CM4AI
+        reporter_title_re: 'CM4AI|Cell Maps for Artificial Intelligence'
+      - id: b2ai_voice
+        name: Bridge2AI-Voice
+        reporter_title_re: 'Bridge2AI.{0,40}Voice|Voice as a Biomarker'
+    portals: [https://bridge2ai.org/]
+    grants:
+      # BRIDGE Center (integration, dissemination and evaluation)
+      - {core: U54HG012513, role: dcc}
+      - {core: OT2OD032742, role: dcc}  # CM4AI data generation project
+      - {core: OT2OD032720, role: dcc}  # Voice as a Biomarker data generation project
+    names: [Bridge2AI, Bridge to Artificial Intelligence, bridge2ai.org, CM4AI, Bridge2AI-Voice]
+    reporter_title_re: null  # the components carry the title regexes
+
+  - id: exrna
+    name: exRNA
+    full_name: Extracellular RNA Communication
+    drc: ExRNA
+    c2m2: [exrna]
+    portals: [https://exrna.org/, https://exrna-atlas.org/]
+    grants:
+      - {core: U54DA049098, role: dcc}  # exRNA Atlas data management and resource repository, phase II
+      - {core: U54DA036134, role: dcc}  # phase I
+    names: [exRNA, ERCC, Extracellular RNA Communication, exRNA Atlas, exrna.org]
+    reporter_title_re: 'exRNA|[Ee]xtracellular RNA|ERCC|Extracellular Communication'
+
+  - id: glygen
+    name: GlyGen
+    full_name: GlyGen
+    drc: GlyGen
+    c2m2: [glygen]
+    portals: [https://www.glygen.org/]
+    grants:
+      - {core: U01GM125267, role: dcc}
+      - {core: OT2OD032092, role: cfde_engagement}
+    names: [GlyGen, glygen.org]
+    reporter_title_re: 'GlyGen'
+
+  - id: gtex
+    name: GTEx
+    full_name: Genotype Tissue Expression
+    drc: GTEx
+    c2m2: [gtex]
+    portals: [https://www.gtexportal.org/home/]
+    grants:
+      - {core: U41HG009494, role: dcc}  # GTEx portal and integrative analysis platform
+      - {core: U24HG012090, role: dcc}  # developmental GTEx LDACC
+      - {core: OT2OD030161, role: cfde_engagement}
+    names: [GTEx, Genotype-Tissue Expression, Genotype Tissue Expression, GTEx Portal, gtexportal.org]
+    reporter_title_re: 'GTEx|Genotype-Tissue Expression|Genotype Tissue Expression'
+
+  - id: hmp
+    name: HMP
+    full_name: The Human Microbiome Project
+    drc: HMP
+    c2m2: [hmp]
+    portals: [https://www.hmpdacc.org/hmp/resources/]
+    grants:
+      - {core: U01HG004866, role: dcc}  # HMP Data Analysis and Coordination Center
+    names: [HMP, Human Microbiome Project, iHMP, Integrative Human Microbiome Project, HMP DACC, hmpdacc.org]
+    reporter_title_re: 'Human Microbiome Project|\biHMP\b|\bHMP\b'
+
+  - id: hubmap
+    name: HuBMAP
+    full_name: Human BioMolecular Atlas Program
+    drc: HuBMAP
+    c2m2: [hubmap]
+    portals: [https://hubmapconsortium.org/, https://portal.hubmapconsortium.org/]
+    grants:
+      - {core: OT2OD026675, role: dcc}  # HIVE infrastructure, also in config.yaml core_projects
+      - {core: OT2OD033758, role: dcc}  # HIVE data exploration and visualization
+      - {core: OT2OD030545, role: cfde_engagement}
+    names: [HuBMAP, Human BioMolecular Atlas Program, Human BioMolecular Atlas, hubmapconsortium.org]
+    reporter_title_re: 'HuBMAP|Human BioMolecular Atlas'
+
+  - id: idg
+    name: IDG
+    full_name: Illuminating the Druggable Genome
+    drc: IDG
+    c2m2: [idg]
+    portals: [https://druggablegenome.net/, https://pharos.nih.gov/]
+    grants:
+      - {core: OT2OD030546, role: cfde_engagement}
+    names: [IDG, Illuminating the Druggable Genome, Pharos, druggablegenome.net]
+    reporter_title_re: 'Illuminating the Druggable Genome|\bIDG\b'
+
+  - id: kidsfirst
+    name: Kids First
+    full_name: Gabriella Miller Kids First Pediatric Research
+    drc: Kids First
+    c2m2: [kidsfirst]
+    portals: [https://kidsfirstdrc.org/, https://portal.kidsfirstdrc.org/]
+    grants:
+      - {core: U2CHD109731, role: dcc}  # Kids First Data Resource Center
+      - {core: U2CHL138346, role: dcc}  # earlier DRC award
+      - {core: OT2OD030162, role: cfde_engagement}
+    names: [Kids First, Gabriella Miller Kids First, Kids First Data Resource Center, KidsFirst, kidsfirstdrc.org]
+    reporter_title_re: 'Kids First|Gabriella Miller'
+
+  - id: komp2
+    name: KOMP2
+    full_name: Knockout Mouse Phenotyping Program
+    drc: KOMP2
+    c2m2: []
+    # The Common Fund partner is KOMP2; its portal is the IMPC's (see #116 for loose vs
+    # strict IMPC attribution).
+    portals: [https://www.mousephenotype.org/]
+    grants:
+      - {core: UM1HG006370, role: dcc}  # mouse phenotyping informatics (EMBL-EBI)
+    names: [KOMP2, Knockout Mouse Phenotyping, KOMP Repository, IMPC, International Mouse Phenotyping Consortium, mousephenotype.org]
+    reporter_title_re: 'KOMP2?\b|Knockout Mouse Phenotyping'
+
+  - id: lincs
+    name: LINCS
+    full_name: Library of Integrated Network-based Cellular Signatures
+    drc: LINCS
+    c2m2: [lincs]
+    portals: [https://lincsproject.org/]
+    grants:
+      - {core: U54HL127624, role: dcc}  # LINCS DCIC (BD2K)
+      - {core: U01HG008699, role: dcc}
+      - {core: OT2OD030160, role: cfde_engagement}
+    names: [LINCS, Library of Integrated Network-Based Cellular Signatures, iLINCS, L1000, SigCom LINCS, lincsproject.org]
+    reporter_title_re: 'LINCS|Library of Integrated Network'
+
+  - id: metabolomics
+    name: Metabolomics
+    full_name: Metabolomics
+    drc: Metabolomics
+    c2m2: [metabolomics]
+    portals: [https://www.metabolomicsworkbench.org/]
+    grants:
+      - {core: U2CDK119886, role: dcc}  # National Metabolomics Data Repository
+      - {core: U24DK141185, role: dcc}
+      - {core: OT2OD030544, role: cfde_engagement}  # Biomedical Data Commons Workbench
+    names: [Metabolomics Workbench, Metabolomics Data Repository, Common Fund Metabolomics, NMDR, metabolomicsworkbench.org]
+    reporter_title_re: 'Metabolomics Workbench|Metabolomics Data Repository|Common Fund Metabolomics|Regional Comprehensive Metabolomics'
+
+  - id: motrpac
+    name: MoTrPAC
+    full_name: Molecular Transducers of Physical Activity Consortium
+    drc: MoTrPAC
+    c2m2: []
+    portals: [https://motrpac-data.org/]
+    grants:
+      - {core: U24OD026629, role: dcc}  # Stanford MoTrPAC Bioinformatics Center
+      - {core: U24AR071113, role: dcc}  # Consortium Coordinating Center
+      - {core: U24OD036598, role: cfde_engagement}
+    names: [MoTrPAC, Molecular Transducers of Physical Activity, motrpac-data.org]
+    reporter_title_re: 'MoTrPAC|Molecular Transducers of Physical Activity'
+
+  - id: nph
+    name: NPH
+    full_name: Nutrition for Precision Health
+    drc: NPH
+    c2m2: []
+    portals: [https://nutritionforprecisionhealth.org/]
+    grants:
+      - {core: U24HD107676, role: dcc}  # Research Coordinating Center (RTI)
+    names: [NPH, Nutrition for Precision Health, nutritionforprecisionhealth.org]
+    reporter_title_re: 'Nutrition for Precision Health'
+
+  - id: scge
+    name: SCGE
+    full_name: Somatic Cell Genome Editing
+    drc: SCGE
+    c2m2: [scge]
+    portals: [https://scge.mcw.edu/]
+    grants:
+      - {core: U24HG010423, role: dcc}  # Dissemination and Coordinating Center
+      - {core: U24HL168712, role: dcc}  # Translational Coordination and Dissemination Center
+    names: [SCGE, Somatic Cell Genome Editing, scge.mcw.edu]
+    reporter_title_re: 'Somatic Cell Genome Editing|\bSCGE\b'
+
+  - id: sennet
+    name: SenNet
+    full_name: The Cellular Senescence Network
+    drc: SenNet
+    c2m2: [sennet]
+    portals: [https://sennetconsortium.org/, https://data.sennetconsortium.org/]
+    grants:
+      - {core: U24CA268108, role: dcc}  # Consortium Organization and Data Coordinating Center
+    names: [SenNet, Cellular Senescence Network, sennetconsortium.org]
+    reporter_title_re: 'SenNet|Cellular Senescence Network'
+
+  - id: smaht
+    name: SMaHT
+    full_name: Somatic Mosaicism across Human Tissues
+    drc: SMaHT
+    c2m2: []
+    portals: [https://smaht.org/, https://data.smaht.org/]
+    grants:
+      - {core: UM1DA058230, role: dcc}  # Data Analysis Center (Harvard)
+      - {core: U24NS132103, role: dcc}  # Organizational Center (WashU)
+    names: [SMaHT, Somatic Mosaicism across Human Tissues, smaht.org]
+    # not bare "Somatic Mosaicism": the 2015 Brain Somatic Mosaicism Network grants
+    reporter_title_re: 'SMaHT|Somatic Mosaicism [Aa]cross Human Tissues'
+
+  - id: sparc
+    name: SPARC
+    full_name: Stimulating Peripheral Activity to Relieve Conditions
+    drc: SPARC
+    c2m2: [sparc]
+    portals: [https://sparc.science/]
+    grants:
+      - {core: U24EB038234, role: dcc}  # SPARC data repository
+      - {core: OT2OD032619, role: cfde_engagement}
+    names: [SPARC, Stimulating Peripheral Activity to Relieve Conditions, sparc.science, Pennsieve]
+    reporter_title_re: '\bSPARC\b|Stimulating Peripheral Activity'
+
+centers:
+  - {id: cfde_drc, name: CFDE Data Resource Center, drc: DRC, grant: OT2OD036435, homepage: https://cfde.cloud/,
+     names: [Data Resource Center, CFDE Workbench, cfde.cloud]}
+  - {id: cfde_kc, name: CFDE Knowledge Center, drc: KC, grant: OT2OD036440, homepage: https://cfdeknowledge.org/,
+     names: [Knowledge Center, cfdeknowledge.org]}
+  - {id: cfde_cwic, name: CFDE Cloud Workspace Implementation Center, drc: CWIC, grant: OT2OD037936,
+     homepage: https://cfdeworkspace.org/, names: [Cloud Workspace Implementation Center, CFDE Cloud Workspace, cfdeworkspace.org]}
+  - {id: cfde_tc, name: CFDE Training Center, drc: TC, grant: OT2OD037922, homepage: https://orau.org/cfde-trainingcenter/,
+     names: [Training Center, orau.org/cfde-trainingcenter]}
+  - {id: cfde_icc, name: CFDE Integration and Coordination Center, drc: ICC, grant: U54OD036472,
+     homepage: https://cfdeconnect.org/, names: [Integration and Coordination Center, CFDE CONNECT, cfdeconnect.org]}

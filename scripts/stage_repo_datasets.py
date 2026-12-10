@@ -45,6 +45,7 @@ from cdsci.lake import lake_connect
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "src"))
+from cfde_atlas_etl.cfde_programs import load_registry  # noqa: E402
 from cfde_atlas_etl.staging import stage  # noqa: E402
 
 MDC = os.environ.get(
@@ -53,29 +54,8 @@ MDC = os.environ.get(
 )
 REPO_TYPES = ("geo_series", "bioproject", "sra_study", "dbgap_study")
 
-# program: (C2M2 dcc_id suffix or None, RePORTER title regex); experiments/reuse/programs.py
-PROGRAMS = {
-    "4DN": ("4dn", r"4D Nucleome|\b4DN\b"),
-    "Bridge2AI-CM4AI": ("cm4ai", r"CM4AI|Cell Maps for Artificial Intelligence"),
-    "Bridge2AI-Voice": ("b2ai_voice", r"Bridge2AI.{0,40}Voice|Voice as a Biomarker"),
-    "exRNA": ("exrna", r"exRNA|[Ee]xtracellular RNA|ERCC|Extracellular Communication"),
-    "GlyGen": ("glygen", r"GlyGen"),
-    "GTEx": ("gtex", r"GTEx|Genotype-Tissue Expression|Genotype Tissue Expression"),
-    "HMP": ("hmp", r"Human Microbiome Project|\biHMP\b|\bHMP\b"),
-    "HuBMAP": ("hubmap", r"HuBMAP|Human BioMolecular Atlas"),
-    "IDG": ("idg", r"Illuminating the Druggable Genome|\bIDG\b"),
-    "Kids First": ("kidsfirst", r"Kids First|Gabriella Miller"),
-    "LINCS": ("lincs", r"LINCS|Library of Integrated Network"),
-    "Metabolomics": (
-        "metabolomics",
-        r"Metabolomics Workbench|Metabolomics Data Repository|Common Fund Metabolomics|Regional Comprehensive Metabolomics",
-    ),
-    "SCGE": ("scge", r"Somatic Cell Genome Editing|\bSCGE\b"),
-    "SenNet": ("sennet", r"SenNet|Cellular Senescence Network"),
-    "SPARC": ("sparc", r"\bSPARC\b|Stimulating Peripheral Activity"),
-    "MoTrPAC": (None, r"MoTrPAC|Molecular Transducers of Physical Activity"),
-    "KOMP2": (None, r"KOMP2?\b|Knockout Mouse Phenotyping"),
-}
+# program: (C2M2 dcc_id suffix or None, RePORTER title regex), from the registry (#130)
+PROGRAMS = load_registry().reuse_programs()
 # Parent cohorts an exRNA xref points to: a mention is about the cohort, not exRNA data.
 EXCLUDE_SEEDS = {("exRNA", "phs000007"), ("exRNA", "phs001692"), ("exRNA", "phs001695")}
 # Title matches only through a one-year supplement; the parent award is not program work.

@@ -9,6 +9,9 @@ WITH seen AS (
     SELECT substr(dst, 7), CASE WHEN primary_knowledge_source LIKE 'cfde:c2m2:%' THEN 'c2m2'
                                 ELSE split_part(primary_knowledge_source, ':', 2) END, as_of
     FROM dataset_grant
+    UNION ALL
+    -- program and center grants of the registry (#130)
+    SELECT substr(dst, 7), 'program_registry', registry_as_of() FROM registry_grant
 ),
 k AS (
     SELECT core, list_sort(list_distinct(list(source))) AS source, max(fetched_at) AS as_of

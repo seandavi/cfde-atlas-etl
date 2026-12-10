@@ -8,5 +8,10 @@ FROM (
     UNION ALL
     SELECT core_project_number, project_num, source, FALSE, 'reporter_citing', fetched_at
     FROM pg.raw.reporter_citing_projects
+    UNION ALL
+    -- RePORTER records of the program / center registry grants (#130)
+    SELECT json ->> 'core_project_num', json ->> 'project_num', json, FALSE, 'program_registry',
+           registry_as_of()
+    FROM read_json_objects('{{staged:cfde_programs}}/reporter.ndjson.gz')
 ) g
 ORDER BY core_project_number, cfde DESC, (rec ->> 'fiscal_year')::INT DESC NULLS LAST, project_num;

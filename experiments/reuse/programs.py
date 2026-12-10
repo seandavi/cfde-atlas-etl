@@ -8,28 +8,18 @@ program, so it is not listed; its GSEs are attributed to programs by the other
 routes. Bridge2AI is split into CM4AI and Voice to match the C2M2 DCCs.
 
 title_re: case-sensitive regex over RePORTER project titles (program grant set).
+Both come from the CFDE program registry, src/cfde_atlas_etl/cfde_programs.yaml (#130),
+which also adds A2CPS, NPH and SMaHT (no C2M2 or DRC assets yet).
 """
 
-PROGRAMS = {
-    # program: (c2m2 dcc_id suffix or None, RePORTER title regex)
-    "4DN": ("4dn", r"4D Nucleome|\b4DN\b"),
-    "Bridge2AI-CM4AI": ("cm4ai", r"CM4AI|Cell Maps for Artificial Intelligence"),
-    "Bridge2AI-Voice": ("b2ai_voice", r"Bridge2AI.{0,40}Voice|Voice as a Biomarker"),
-    "exRNA": ("exrna", r"exRNA|[Ee]xtracellular RNA|ERCC|Extracellular Communication"),
-    "GlyGen": ("glygen", r"GlyGen"),
-    "GTEx": ("gtex", r"GTEx|Genotype-Tissue Expression|Genotype Tissue Expression"),
-    "HMP": ("hmp", r"Human Microbiome Project|\biHMP\b|\bHMP\b"),
-    "HuBMAP": ("hubmap", r"HuBMAP|Human BioMolecular Atlas"),
-    "IDG": ("idg", r"Illuminating the Druggable Genome|\bIDG\b"),
-    "Kids First": ("kidsfirst", r"Kids First|Gabriella Miller"),
-    "LINCS": ("lincs", r"LINCS|Library of Integrated Network"),
-    "Metabolomics": ("metabolomics", r"Metabolomics Workbench|Metabolomics Data Repository|Common Fund Metabolomics|Regional Comprehensive Metabolomics"),
-    "SCGE": ("scge", r"Somatic Cell Genome Editing|\bSCGE\b"),
-    "SenNet": ("sennet", r"SenNet|Cellular Senescence Network"),
-    "SPARC": ("sparc", r"\bSPARC\b|Stimulating Peripheral Activity"),
-    "MoTrPAC": (None, r"MoTrPAC|Molecular Transducers of Physical Activity"),
-    "KOMP2": (None, r"KOMP2?\b|Knockout Mouse Phenotyping"),
-}
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+from cfde_atlas_etl.cfde_programs import load_registry  # noqa: E402
+
+
+PROGRAMS = load_registry().reuse_programs()
 
 # Seeds excluded from the reuse analysis: parent cohorts that a program's
 # xrefs point to, so a mention is almost always about the cohort, not the
