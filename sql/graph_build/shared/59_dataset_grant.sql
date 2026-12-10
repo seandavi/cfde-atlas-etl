@@ -16,4 +16,11 @@ SELECT 'dataset:4dn:' || accession, 'grant:' || core_project(award.name), 'dcc_a
        max(fetched_at), to_json({awards: list_sort(list(DISTINCT award.name))})
 FROM fourdn_set
 WHERE core_project(award.name) IS NOT NULL
+GROUP BY ALL
+UNION ALL
+-- exRNA Atlas analyses (#118): the analysis record's grant ("Non-ERCC Funded Study" parses to none)
+SELECT 'dataset:' || identifier, 'grant:' || core_project(award), 'dcc_api:exrna',
+       max(fetched_at), to_json({awards: list_sort(list(DISTINCT award))})
+FROM exrna_analysis
+WHERE core_project(award) IS NOT NULL
 GROUP BY ALL;

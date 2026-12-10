@@ -11,6 +11,10 @@ WITH ids AS (
     UNION ALL
     -- repository datasets of CFDE programs (#114): dbGaP, GEO, BioProject, SRA study
     SELECT identifier, repo_ns(accession_type), title, 'repo_datasets', as_of FROM repo_datasets
+    UNION ALL
+    -- DCC deposit records (#118): HuBMAP / SenNet datasets and collections, exRNA analyses
+    -- and studies, and the repository records they name
+    SELECT identifier, resource, name, source, fetched_at FROM dcc_dataset
 ),
 c2m2 AS (
     SELECT identifier, dcc_id, name FROM pg.analytics.c2m2_dataset_ids

@@ -41,3 +41,11 @@ SELECT src, dst,
        NULL::VARCHAR[] AS derived_from
 FROM (SELECT *, CASE route WHEN 'mdc' THEN detail END AS method FROM repo_links)
 GROUP BY src, dst, route, method
+UNION ALL BY NAME
+-- exRNA Atlas (#118): the analysis's Reference is its deposit paper.
+SELECT 'pmid:' || unnest(pmids) AS src, 'dataset:' || identifier AS dst,
+       'deposit' AS relation, NULL::VARCHAR[] AS sections,
+       'dcc_api:exrna' AS primary_knowledge_source, 'knowledge_assertion' AS knowledge_level,
+       'manual_agent' AS agent_type, NULL::VARCHAR AS method, fetched_at AS as_of,
+       to_json({field: 'Reference'}) AS evidence, NULL::VARCHAR[] AS derived_from
+FROM exrna_analysis

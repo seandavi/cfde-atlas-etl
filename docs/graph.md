@@ -154,6 +154,8 @@ transaction (spec descriptions become column comments) and recreates the
 | same_as | name-keyed person → ORCID-keyed person | `n_orcids` (see [People](#people)) |
 | part_of | dataset → dataset | 4DN experiment → experiment set, experiment set → GEO/SRA/ENCODE record; GEO series / SRA study → BioProject, SubSeries → SuperSeries (`ncbi:geo`, `ncbi:sra`) |
 | attributed_to | dataset → resource (program) | repository dataset → CFDE program, one row per seed route (`method`) |
+| created | person → dataset | HuBMAP / SenNet contributors, DataCite creators, exRNA PIs ([DCC deposit records](#dcc-deposit-records-118)) |
+| derived_from | dataset → dataset | HuBMAP / SenNet processing provenance (`evidence.creation_action`) |
 
 ## Repository datasets (#114)
 
@@ -186,6 +188,56 @@ about 40% of external reuse papers (docs/reuse/cfde-dataset-inventory.md).
 
 `sql/graph/05_repo_datasets.sql` counts datasets, deposits (accessions collapsed onto
 their BioProject) and papers per program × repository × route.
+
+## DCC deposit records (#118)
+
+`flows.dcc_deposits` stages four sources (sequential requests, no credentials):
+
+| staged source | from | rows (2026-12-10) |
+|---|---|---|
+| `hubmap_entities` | HuBMAP search API, datasets + collections (`search_after` paging; contributor emails and file lists left out) | 11,872 |
+| `sennet_entities` | SenNet search API, same | 9,244 |
+| `datacite_dcc` | DataCite DOIs of `psc.hubmap`, `psc.sennet`, `datacite.gtex` | 43,131 |
+| `exrna` | exRNA Atlas `studiesGrData.json`, one record per analysis (`EXR-…-AN`) | 92 |
+
+```bash
+uv run python -m cfde_atlas_etl.flows.dcc_deposits [hubmap sennet datacite exrna]
+```
+
+The build (`shared/52_dcc_deposits.sql`) adds:
+
+- **dataset** nodes for every published HuBMAP / SenNet dataset and collection, keyed by
+  DOI (`dataset:doi:10.35079/hbm…`, as C2M2 and the mentions are) or, for processed
+  datasets without one, by portal id (`dataset:hubmap:HBM…`, `dataset:sennet:SNT…`);
+  retracted datasets are left out. exRNA analyses and studies (`dataset:exrna:EXR-…-AN`,
+  `…-ST`) and the GEO / dbGaP / BioProject / SRA records they name.
+- **created** person → dataset, `knowledge_assertion`: portal contributors
+  (`dcc_api:hubmap`, `dcc_api:sennet`), DataCite creators of the portal's published DOIs
+  (`datacite`), the exRNA PI (`dcc_api:exrna`, name-keyed). People are ORCID-keyed when
+  the record has an ORCID: 732 of 763 people, 375 of them also graph authors.
+- **derived_from** dataset → dataset from `immediate_ancestor_ids` (Central Process,
+  Multi-Assay Split, Lab Process): roll a processed dataset up to the primary one a paper
+  cites.
+- **part_of**: HuBMAP dataset → collection, HuBMAP dataset → its dbGaP study (733; the SRA
+  experiment is in `evidence`), exRNA analysis → its study and its GEO / dbGaP / SRA
+  records. SenNet's search index doesn't list collection members.
+- **dataset_funded_by** exRNA analysis → grant (`dcc_api:exrna`, 85 analyses), and
+  **mentions** exRNA reference → analysis (relation `deposit`, 28), which also feeds
+  `deposit_paper-v1`. exRNA analyses: 70 grant links asserted only, 133 inferred only, 15 both.
+
+GTEx's 26,858 DataCite DOIs are staged but not graph nodes: they are per-file records
+(CRAI indexes etc. titled by sample id), not datasets. HuBMAP / SenNet DataCite DOIs carry
+no funding or related identifiers.
+
+**Why DataCite lists more DOIs than C2M2** (HuBMAP 9,103 vs 8,155; SenNet 7,170 vs 4,618).
+DataCite matches the portals almost exactly: every SenNet DOI is a portal dataset or
+collection; HuBMAP adds 152 DOIs the public search index lacks (96 PhenoCycler datasets
+of 2026 not yet public, and assay-type "Standard" records). C2M2 is a snapshot: the
+HuBMAP and SenNet submissions are dated 2026-09-24/25, and every C2M2 DOI is in the
+portal (but 2). The gap is datasets published after the snapshot (HuBMAP 471 since
+2026-10-10; SenNet 2,553, all of 2026), HuBMAP's 222 retracted datasets (DOIs stay
+registered), 96 HuBMAP Central / Lab Process datasets that have DOIs, and a few
+collections (HuBMAP 2, SenNet 3).
 
 ## Size (2026-12-08)
 

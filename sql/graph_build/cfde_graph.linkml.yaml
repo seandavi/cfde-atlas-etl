@@ -21,6 +21,7 @@ prefixes:
   biolink: https://w3id.org/biolink/vocab/
   schema: http://schema.org/
   cito: http://purl.org/spar/cito/
+  prov: http://www.w3.org/ns/prov#
   cfde_graph: https://github.com/seandavi/cfde-atlas-etl/graph/
   # node_id prefixes (the namespaces are labels, not resolvable URLs, except pmid)
   pmid: http://identifiers.org/pubmed/
@@ -118,7 +119,8 @@ slots:
       cfde-atlas:dataset_mentions, cfde-atlas:inferred, cfde:c2m2:<dcc> (a DCC's C2M2
       submission), dcc_api:<program> (a program's portal API), ncbi:geo | ncbi:bioproject |
       ncbi:sra (repository records), datacite:mdc (Data Citation Corpus),
-      cfde-atlas:repo_datasets (seed routes, #114). Files keep one row per source
+      cfde-atlas:repo_datasets (seed routes, #114), datacite (DOI metadata of a DCC's
+      DataCite client, #118). Files keep one row per source
       (and method); dedupe across sources when querying.
   knowledge_level:
     slot_uri: biolink:knowledge_level
@@ -378,7 +380,8 @@ classes:
       on the dataset (dcc_api:4dn: produced_in_pub is deposit, any other listing reuse),
       or, for repository datasets (#114), Europe PMC annotations (epmc), the Data
       Citation Corpus (datacite:mdc) or the repository's own paper links (ncbi:geo |
-      ncbi:bioproject | ncbi:sra, relation deposit).
+      ncbi:bioproject | ncbi:sra, relation deposit); an exRNA Atlas analysis's reference
+      (dcc_api:exrna, relation deposit, #118).
     exact_mappings: [biolink:mentions]
     slots: [relation, sections]
     slot_usage:
@@ -399,7 +402,7 @@ classes:
       A dataset was funded by a grant. Same predicate as funded_by, for dataset ->
       grant, from any route. Asserted: the producer names the grant (cfde:c2m2:<dcc>
       through collection_defined_by_project and the project's award; dcc_api:4dn from
-      the experiment set's award). Derived (cfde-atlas:inferred, deposit_paper-v1): a
+      the experiment set's award; dcc_api:exrna from the exRNA Atlas analysis's grant). Derived (cfde-atlas:inferred, deposit_paper-v1): a
       paper that deposits the dataset (mentions, relation deposit) acknowledges the
       grant (funded_by).
     related_mappings: [schema:funding]
@@ -430,7 +433,10 @@ classes:
       4DN experiment set of the GEO series / SRA / ENCODE record holding its data
       (dcc_api:4dn); a GEO series or SRA study of its BioProject, a GEO SubSeries of its
       SuperSeries, as the repository records it (ncbi:geo | ncbi:sra, #114), so one
-      deposit seen under several accessions counts once.
+      deposit seen under several accessions counts once; a HuBMAP / SenNet dataset of the
+      collection listing it, a HuBMAP dataset of the dbGaP study holding its sequence data,
+      an exRNA analysis of its study and of the GEO / dbGaP / BioProject / SRA record it
+      names (dcc_api:hubmap | dcc_api:sennet | dcc_api:exrna, #118).
     exact_mappings: [biolink:part_of]
     slot_usage:
       src: {range: Dataset}
@@ -449,3 +455,32 @@ classes:
       dst: {range: Resource}
       method:
         description: "Seed route: r1_c2m2 | r2_link | r3_grant | r4_dbgap_name."
+  # --- #118: DCC deposit records (HuBMAP, SenNet, DataCite DCC clients, exRNA)
+  Created:
+    is_a: Edge
+    description: >-
+      A person made a dataset, as its producer records it: a contributor on a HuBMAP or
+      SenNet dataset (dcc_api:hubmap | dcc_api:sennet), a creator on the dataset's DataCite
+      DOI (datacite), or the PI of an exRNA Atlas analysis (dcc_api:exrna). The person is
+      ORCID-keyed when the record has a well-formed ORCID, else name-keyed.
+    exact_mappings: [schema:creator]
+    related_mappings: [biolink:contributor]
+    slot_usage:
+      src: {range: Person}
+      dst: {range: Dataset}
+      evidence:
+        description: "The record's name, affiliation and (portals) is_contact flag."
+  DerivedFrom:
+    is_a: Edge
+    description: >-
+      A dataset was made from another by processing, as the portal's provenance graph
+      records it (HuBMAP / SenNet immediate_ancestor_ids, dcc_api:hubmap | dcc_api:sennet):
+      Central Process (the portal's pipeline output), Multi-Assay Split (one assay of a
+      multi-assay dataset) or Lab Process. Use it to roll processed datasets up to the
+      primary dataset a paper cites.
+    exact_mappings: [prov:wasDerivedFrom]
+    slot_usage:
+      src: {range: Dataset}
+      dst: {range: Dataset}
+      evidence:
+        description: "The portal's creation_action for the derived dataset."

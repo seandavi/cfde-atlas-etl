@@ -238,6 +238,8 @@ EdgeKind = Literal[
     "same_as",
     "part_of",
     "attributed_to",
+    "created",
+    "derived_from",
 ]
 
 
