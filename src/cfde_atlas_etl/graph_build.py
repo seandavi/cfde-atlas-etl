@@ -398,6 +398,25 @@ VIEW_COMMENTS = {
 }
 
 
+VIEW_COLUMNS = {
+    "nodes": {
+        "node_id": "Namespaced node id (pmid:..., grant:..., dataset:..., person:orcid:... or "
+        "person:name:..., org:ror:... or org:...); unique across kinds.",
+        "kind": "Node kind: the graph.n_<kind> table the row comes from.",
+        "label": "Display name (paper or grant title, person name, org name, ...).",
+        "props": "The kind's other columns as JSON; graph.n_<kind> column comments document them.",
+    },
+    "edges": {
+        "src": "node_id of the source node (biolink:subject).",
+        "dst": "node_id of the target node (biolink:object).",
+        "kind": "Edge kind: the graph.e_<kind> table the row comes from.",
+        "props": "The kind's other columns as JSON, provenance included (edge_id, "
+        "primary_knowledge_source, knowledge_level, agent_type, method, as_of, evidence, "
+        "derived_from); graph.e_<kind> column comments document them.",
+    },
+}
+
+
 def union_views_sql(spec: dict[str, Any]) -> list[str]:
     """Postgres DDL for graph.nodes(node_id, kind, label, props) and
     graph.edges(src, dst, kind, props): UNION ALL over every kind in the spec."""
@@ -419,6 +438,10 @@ def union_views_sql(spec: dict[str, Any]) -> list[str]:
         )
         ddl.append(f"CREATE VIEW graph.{group} ({cols}) AS {body}")
         ddl.append(f"COMMENT ON VIEW graph.{group} IS {_lit(VIEW_COMMENTS[group])}")
+        ddl += [
+            f"COMMENT ON COLUMN graph.{group}.{c} IS {_lit(d)}"
+            for c, d in VIEW_COLUMNS[group].items()
+        ]
     return ddl
 
 

@@ -217,7 +217,8 @@ def test_core_project_from_c2m2_project_fields() -> None:
 
 def test_union_views_cover_every_kind() -> None:
     spec = gb.load_spec()
-    nodes, _, edges, _ = gb.union_views_sql(spec)
+    ddl = gb.union_views_sql(spec)
+    nodes, edges = (d for d in ddl if d.startswith("CREATE VIEW"))
     assert nodes.startswith("CREATE VIEW graph.nodes (node_id, kind, label, props) AS SELECT")
     assert edges.startswith("CREATE VIEW graph.edges (src, dst, kind, props) AS SELECT")
     for view, group, prefix in ((nodes, "nodes", "n"), (edges, "edges", "e")):
