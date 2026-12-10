@@ -1,4 +1,4 @@
-"""Prefect flow: full-text evidence pass for a pubsearch run -> raw.epmc_evidence.
+"""Flow: full-text evidence pass for a pubsearch run -> raw.epmc_evidence.
 
 For every hit in the run with a PMCID, fetch the JATS full text once (cached on
 disk under raw/epmc_fulltext/, gitignored) and, per query that found the paper,
@@ -9,17 +9,20 @@ See docs/pubsearch/SPEC.md and pubsearch/evidence.py.
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 from pathlib import Path
 
 import httpx
 import psycopg
-from prefect import flow, get_run_logger
 
 from cfde_atlas_etl.config import get_settings
 from cfde_atlas_etl.pubsearch.evidence import evidence_for
+from cfde_atlas_etl.runlog import flow
 from cfde_atlas_etl.sinks.epmc_evidence import upsert_evidence
 from cfde_atlas_etl.sources.epmc import full_text_xml
+
+logger = logging.getLogger(__name__)
 
 # Override with EPMC_FULLTEXT_CACHE when the repo disk is tight (JATS XML is ~100 KB-1 MB each).
 CACHE_DIR = Path(os.environ.get("EPMC_FULLTEXT_CACHE") or Path("raw/epmc_fulltext"))
@@ -63,9 +66,8 @@ async def fetch_xml(
     return xml, False
 
 
-@flow(name="pubsearch-evidence")
+@flow("pubsearch-evidence")
 async def pubsearch_evidence(run_id: str, *, limit: int | None = None) -> dict[str, int]:
-    logger = get_run_logger()
     hits = await load_hits(run_id)
 
     # pmcid -> (pmid, {(query_no, terms, field)}); the same paper can be a MED and

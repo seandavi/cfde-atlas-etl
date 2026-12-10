@@ -1,4 +1,4 @@
-"""Prefect flow: forward citations of CFDE publications.
+"""Flow: forward citations of CFDE publications.
 
 Pipeline:
 1. Read cited_by lists from raw.icite (one cfde_pmid -> many citing_pmids).
@@ -10,21 +10,23 @@ Pipeline:
 from __future__ import annotations
 
 import asyncio
+import logging
 from typing import cast
 
 import psycopg
-from prefect import flow, get_run_logger, task
 
 from cfde_atlas_etl.config import get_settings
 from cfde_atlas_etl.models.publication import IcitePublication
+from cfde_atlas_etl.runlog import flow, retry
 from cfde_atlas_etl.sinks.postgres import (
     upsert_raw_icite_citations,
     upsert_raw_icite_citing_pubs,
 )
 from cfde_atlas_etl.sources.icite import fetch_all as icite_fetch_all
 
+logger = logging.getLogger(__name__)
 
-@task
+
 async def load_citation_edges() -> list[tuple[int, int]]:
     """Pull (cfde_pmid, citing_pmid) edges out of raw.icite.source -> cited_by[]."""
     settings = get_settings()
@@ -41,12 +43,11 @@ async def load_citation_edges() -> list[tuple[int, int]]:
     return [(cast(int, r[0]), cast(int, r[1])) for r in rows]
 
 
-@task
 async def write_edges(edges: list[tuple[int, int]]) -> int:
     return await upsert_raw_icite_citations(edges)
 
 
-@task(retries=3, retry_delay_seconds=15)
+@retry(3, 15)
 async def fetch_citing_metadata(pmids: list[int]) -> list[IcitePublication]:
     if not pmids:
         return []
@@ -54,15 +55,12 @@ async def fetch_citing_metadata(pmids: list[int]) -> list[IcitePublication]:
     return [IcitePublication.model_validate(r) for r in raw]
 
 
-@task
 async def write_citing_pubs(records: list[IcitePublication]) -> int:
     return await upsert_raw_icite_citing_pubs(records)
 
 
-@flow(name="load-citing-publications")
+@flow("load-citing-publications", tables=("raw.icite_citations", "raw.icite_citing_pubs"))
 async def load_citing_publications() -> tuple[int, int]:
-    logger = get_run_logger()
-
     edges = await load_citation_edges()
     logger.info("Extracted %d (cfde_pmid, citing_pmid) edges from raw.icite", len(edges))
 

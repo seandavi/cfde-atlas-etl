@@ -1,4 +1,4 @@
-"""Prefect flow: fetch NIH RePORTER projects + upsert into raw.reporter_projects.
+"""Flow: fetch NIH RePORTER projects + upsert into raw.reporter_projects.
 
 Input:
 - opportunity numbers from raw.opportunities (populated by flows.opportunities,
@@ -11,17 +11,20 @@ Output: one row per project_num in raw.reporter_projects.
 
 from __future__ import annotations
 
+import logging
+
 import psycopg
-from prefect import flow, get_run_logger, task
 
 from cfde_atlas_etl.config import get_settings
 from cfde_atlas_etl.curated import load_core_projects
 from cfde_atlas_etl.models.project import ReporterProject
+from cfde_atlas_etl.runlog import flow, retry
 from cfde_atlas_etl.sinks.postgres import upsert_raw_reporter_projects
 from cfde_atlas_etl.sources.reporter import search_all
 
+logger = logging.getLogger(__name__)
 
-@task
+
 async def load_opportunity_numbers() -> list[str]:
     """Pull the opportunity_number list from raw.opportunities (loaded by flows.opportunities)."""
     settings = get_settings()
@@ -34,12 +37,11 @@ async def load_opportunity_numbers() -> list[str]:
     return [row[0] for row in rows]
 
 
-@task
 def read_curated_core_projects() -> list[str]:
     return load_core_projects()
 
 
-@task(retries=3, retry_delay_seconds=15)
+@retry(3, 15)
 async def search_by_opportunities(opportunities: list[str]) -> list[ReporterProject]:
     if not opportunities:
         return []
@@ -47,7 +49,7 @@ async def search_by_opportunities(opportunities: list[str]) -> list[ReporterProj
     return [ReporterProject.model_validate(r) for r in raw]
 
 
-@task(retries=3, retry_delay_seconds=15)
+@retry(3, 15)
 async def search_by_core_projects(core_projects: list[str]) -> list[ReporterProject]:
     if not core_projects:
         return []
@@ -55,7 +57,6 @@ async def search_by_core_projects(core_projects: list[str]) -> list[ReporterProj
     return [ReporterProject.model_validate(r) for r in raw]
 
 
-@task
 def dedupe_projects(*batches: list[ReporterProject]) -> list[ReporterProject]:
     by_num: dict[str, ReporterProject] = {}
     for batch in batches:
@@ -64,15 +65,12 @@ def dedupe_projects(*batches: list[ReporterProject]) -> list[ReporterProject]:
     return list(by_num.values())
 
 
-@task
 async def write_raw_projects(projects: list[ReporterProject]) -> int:
     return await upsert_raw_reporter_projects(projects)
 
 
-@flow(name="load-projects")
+@flow("load-projects", tables=("raw.reporter_projects",))
 async def load_projects() -> int:
-    logger = get_run_logger()
-
     opportunities = await load_opportunity_numbers()
     manual_cores = read_curated_core_projects()
     logger.info(

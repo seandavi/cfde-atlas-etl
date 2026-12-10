@@ -1,4 +1,4 @@
-"""Prefect flow: RePORTER + iCite -> raw.reporter_publications + raw.icite.
+"""Flow: RePORTER + iCite -> raw.reporter_publications + raw.icite.
 
 Replaces the legacy icc-eval-core JSON passthrough (#9). The analytics view
 in migrations/0010 joins the two raw tables and is what cfde-atlas reads.
@@ -6,17 +6,20 @@ in migrations/0010 joins the two raw tables and is what cfde-atlas reads.
 
 from __future__ import annotations
 
+import logging
+
 import psycopg
-from prefect import flow, get_run_logger, task
 
 from cfde_atlas_etl.config import get_settings
 from cfde_atlas_etl.models.publication import IcitePublication, ReporterPublication
+from cfde_atlas_etl.runlog import flow, retry
 from cfde_atlas_etl.sinks.postgres import upsert_raw_icite, upsert_raw_reporter_publications
 from cfde_atlas_etl.sources.icite import fetch_all as icite_fetch_all
 from cfde_atlas_etl.sources.reporter import search_all as reporter_search_all
 
+logger = logging.getLogger(__name__)
 
-@task
+
 async def load_core_project_numbers() -> list[str]:
     """Pull distinct core_project_numbers from raw.reporter_projects (loaded by flows.projects)."""
     settings = get_settings()
@@ -34,7 +37,7 @@ async def load_core_project_numbers() -> list[str]:
     return [row[0] for row in rows]
 
 
-@task(retries=3, retry_delay_seconds=15)
+@retry(3, 15)
 async def fetch_reporter_publications(core_project_numbers: list[str]) -> list[ReporterPublication]:
     if not core_project_numbers:
         return []
@@ -42,7 +45,7 @@ async def fetch_reporter_publications(core_project_numbers: list[str]) -> list[R
     return [ReporterPublication.model_validate(r) for r in raw]
 
 
-@task(retries=3, retry_delay_seconds=15)
+@retry(3, 15)
 async def fetch_icite(pmids: list[int]) -> list[IcitePublication]:
     if not pmids:
         return []
@@ -50,20 +53,16 @@ async def fetch_icite(pmids: list[int]) -> list[IcitePublication]:
     return [IcitePublication.model_validate(r) for r in raw]
 
 
-@task
 async def write_reporter_publications(records: list[ReporterPublication]) -> int:
     return await upsert_raw_reporter_publications(records)
 
 
-@task
 async def write_icite(records: list[IcitePublication]) -> int:
     return await upsert_raw_icite(records)
 
 
-@flow(name="load-publications")
+@flow("load-publications", tables=("raw.reporter_publications", "raw.icite"))
 async def load_publications() -> tuple[int, int]:
-    logger = get_run_logger()
-
     core_projects = await load_core_project_numbers()
     logger.info("Found %d core projects to query for publications", len(core_projects))
 

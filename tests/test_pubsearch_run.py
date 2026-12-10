@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 import hashlib
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-from prefect.testing.utilities import prefect_test_harness
 
 from cfde_atlas_etl.flows import pubsearch_run as mod
 from cfde_atlas_etl.pubsearch.models import SeedRow
@@ -46,12 +45,6 @@ def test_query_rows_numbering_and_columns() -> None:
     assert rows[0]["epmc_query"] == "(*OD030596 AND (FIRST_PDATE:[2019 TO 2026]))"
     assert rows[0]["hit_count"] is None
     assert rows[1]["and_search_field"] == "" and rows[1]["program"] == "cfde"
-
-
-@pytest.fixture(scope="module")
-def prefect() -> Iterator[None]:
-    with prefect_test_harness():
-        yield
 
 
 @pytest.fixture
@@ -109,7 +102,7 @@ def fake(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
 
 
 @pytest.mark.asyncio
-async def test_flow_numbers_queries_and_writes_hits(prefect: None, fake: dict[str, Any]) -> None:
+async def test_flow_numbers_queries_and_writes_hits(fake: dict[str, Any]) -> None:
     out = await mod.pubsearch_run("cfde", date_window=(2019, 2026))
 
     assert out["run_id"].startswith("cfde-") and out["run_id"].endswith(mod.yaml_sha("cfde")[:7])
@@ -123,7 +116,7 @@ async def test_flow_numbers_queries_and_writes_hits(prefect: None, fake: dict[st
 
 
 @pytest.mark.asyncio
-async def test_flow_limit(prefect: None, fake: dict[str, Any]) -> None:
+async def test_flow_limit(fake: dict[str, Any]) -> None:
     out = await mod.pubsearch_run("cfde", limit=2)
     assert out["query_count"] == 2 and sorted(fake["queries"]) == [1, 2]
     assert out["hit_rows"] == 3

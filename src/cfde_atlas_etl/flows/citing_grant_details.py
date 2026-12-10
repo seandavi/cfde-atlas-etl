@@ -1,4 +1,4 @@
-"""Prefect flow: fetch project-side detail for downstream citing grants.
+"""Flow: fetch project-side detail for downstream citing grants.
 
 Pipeline:
 1. Read distinct downstream core_project_numbers from raw.reporter_citing_publications.
@@ -12,14 +12,17 @@ through analytics.citing_grant_details + analytics.citing_grants_full.
 from __future__ import annotations
 
 import asyncio
+import logging
 
 import psycopg
-from prefect import flow, get_run_logger, task
 
 from cfde_atlas_etl.config import get_settings
 from cfde_atlas_etl.models.project import ReporterProject
+from cfde_atlas_etl.runlog import flow, retry
 from cfde_atlas_etl.sinks.postgres import upsert_raw_reporter_citing_projects
 from cfde_atlas_etl.sources.reporter import search_all as reporter_search_all
+
+logger = logging.getLogger(__name__)
 
 # RePORTER /v2/projects/search has a hard pagination ceiling of offset+limit < 14_999.
 # Each core_project_number can expand to many project_nums across fiscal years; large
@@ -30,7 +33,6 @@ CORE_PROJECT_CHUNK = 25
 CONCURRENCY = 4
 
 
-@task
 async def load_downstream_core_project_numbers() -> list[str]:
     settings = get_settings()
     async with (
@@ -45,7 +47,7 @@ async def load_downstream_core_project_numbers() -> list[str]:
     return [r[0] for r in rows]
 
 
-@task(retries=3, retry_delay_seconds=15)
+@retry(3, 15)
 async def search_chunk(core_project_numbers: list[str]) -> list[ReporterProject]:
     if not core_project_numbers:
         return []
@@ -53,15 +55,12 @@ async def search_chunk(core_project_numbers: list[str]) -> list[ReporterProject]
     return [ReporterProject.model_validate(r) for r in raw]
 
 
-@task
 async def write_citing_projects(records: list[ReporterProject]) -> int:
     return await upsert_raw_reporter_citing_projects(records)
 
 
-@flow(name="load-citing-grant-details")
+@flow("load-citing-grant-details", tables=("raw.reporter_citing_projects",))
 async def load_citing_grant_details() -> int:
-    logger = get_run_logger()
-
     cores = await load_downstream_core_project_numbers()
     logger.info("Resolving project-side detail for %d downstream core projects", len(cores))
 

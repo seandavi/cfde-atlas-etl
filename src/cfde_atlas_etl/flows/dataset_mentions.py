@@ -1,4 +1,4 @@
-"""Prefect flow: CFDE dataset identifier mentions in Europe PMC (#86).
+"""Flow: CFDE dataset identifier mentions in Europe PMC (#86).
 
 1. For every pattern in mentions/registry.py, run its Europe PMC queries
    (resultType=core) and land the paper records + which query found them.
@@ -11,16 +11,19 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from typing import Any
 
 import httpx
-from prefect import flow, get_run_logger
 
 from cfde_atlas_etl.flows.pubsearch_evidence import CACHE_DIR
 from cfde_atlas_etl.mentions.extract import Mention, extract
 from cfde_atlas_etl.mentions.registry import BY_ID, PATTERNS
+from cfde_atlas_etl.runlog import flow
 from cfde_atlas_etl.sinks.dataset_mentions import upsert_hits, upsert_mentions, upsert_papers
 from cfde_atlas_etl.sources.epmc import BASE_URL, search
+
+logger = logging.getLogger(__name__)
 
 CONCURRENCY = 10
 PAGE_SIZE = 500
@@ -60,11 +63,10 @@ async def fetch_xml(
     return response.text, False
 
 
-@flow(name="dataset-mentions")
+@flow("dataset-mentions")
 async def dataset_mentions(
     patterns: list[str] | None = None, *, limit: int | None = None
 ) -> dict[str, int]:
-    logger = get_run_logger()
     pattern_ids = patterns or [p.pattern_id for p in PATTERNS]
 
     async with httpx.AsyncClient(timeout=120.0) as client:

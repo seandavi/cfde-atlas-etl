@@ -1,4 +1,4 @@
-"""Prefect flow: users (and depositors) of Common Fund program data, by funding institute (#95).
+"""Flow: users (and depositors) of Common Fund program data, by funding institute (#95).
 
 Per program in program_users/programs.yaml:
 
@@ -22,13 +22,13 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import logging
 import re
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
 import httpx
-from prefect import flow, get_run_logger
 
 from cfde_atlas_etl.flows.dataset_mentions import fetch_xml
 from cfde_atlas_etl.program_users.grants import (
@@ -41,6 +41,7 @@ from cfde_atlas_etl.program_users.grants import (
 from cfde_atlas_etl.program_users.label import find_mentions, label_v1, mentions_in_sections
 from cfde_atlas_etl.program_users.lake import load_passages
 from cfde_atlas_etl.program_users.programs import Program, load_programs
+from cfde_atlas_etl.runlog import flow
 from cfde_atlas_etl.sinks.dataset_mentions import upsert_papers
 from cfde_atlas_etl.sinks.program_users import (
     fetch_all,
@@ -54,6 +55,8 @@ from cfde_atlas_etl.sinks.program_users import (
 )
 from cfde_atlas_etl.sources.epmc import search
 from cfde_atlas_etl.sources.reporter import search_all as reporter_search_all
+
+logger = logging.getLogger(__name__)
 
 CONCURRENCY = 10
 PAGE_SIZE = 500
@@ -282,7 +285,6 @@ async def run_program(
 ) -> dict[str, int]:
     """One program end to end. `passages` (pmcid -> sections, from the PMC lake) are read
     instead of fetching those papers' JATS from Europe PMC."""
-    logger = get_run_logger()
     passages = passages or {}
     records, hits = await search_program(program, client, limit)
     logger.info("%s: %d papers from %d query hits", program.id, len(records), len(hits))
@@ -390,7 +392,7 @@ async def run_program(
     return counts
 
 
-@flow(name="program-users")
+@flow("program-users")
 async def program_users(
     programs: list[str] | None = None,
     *,

@@ -1,4 +1,4 @@
-"""Prefect flow: Google Analytics reports per property.
+"""Flow: Google Analytics reports per property.
 
 Properties are loaded from raw/manual-ga-properties.yaml (we cannot direct DCC
 teams, so the access-granted set is curated). For each property we run a fixed
@@ -12,18 +12,20 @@ flow logs that and continues, so one missing DCC does not block the others.
 from __future__ import annotations
 
 import asyncio
+import logging
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
 import httpx
 import yaml
-from prefect import flow, get_run_logger, task
-from prefect.cache_policies import NO_CACHE
 
 from cfde_atlas_etl.models.ga import GaProperty, GaReport
+from cfde_atlas_etl.runlog import flow, retry
 from cfde_atlas_etl.sinks.postgres import upsert_raw_ga_properties, upsert_raw_ga_reports
 from cfde_atlas_etl.sources.google_analytics import _access_token, report_request, run_report
+
+logger = logging.getLogger(__name__)
 
 PROPERTIES_PATH = Path("raw/manual-ga-properties.yaml")
 DEFAULT_LOOKBACK_DAYS = 365
@@ -72,7 +74,6 @@ REPORT_CATALOG: dict[str, dict[str, Any]] = {
 }
 
 
-@task
 def load_properties_yaml(path: Path = PROPERTIES_PATH) -> list[GaProperty]:
     if not path.exists():
         return []
@@ -81,12 +82,11 @@ def load_properties_yaml(path: Path = PROPERTIES_PATH) -> list[GaProperty]:
     return [GaProperty.model_validate(r) for r in raw]
 
 
-@task
 async def write_properties(records: list[GaProperty]) -> int:
     return await upsert_raw_ga_properties(records)
 
 
-@task(retries=2, retry_delay_seconds=15, cache_policy=NO_CACHE)
+@retry(2, 15)
 async def fetch_property_reports(
     prop: GaProperty,
     *,
@@ -95,7 +95,6 @@ async def fetch_property_reports(
     period_start: date,
     period_end: date,
 ) -> list[GaReport]:
-    logger = get_run_logger()
     out: list[GaReport] = []
     for kind, spec in REPORT_CATALOG.items():
         body = report_request(
@@ -127,15 +126,12 @@ async def fetch_property_reports(
     return out
 
 
-@task
 async def write_reports(records: list[GaReport]) -> int:
     return await upsert_raw_ga_reports(records)
 
 
-@flow(name="load-ga")
+@flow("load-ga", tables=("raw.ga_reports",))
 async def load_ga(lookback_days: int = DEFAULT_LOOKBACK_DAYS) -> int:
-    logger = get_run_logger()
-
     properties = load_properties_yaml()
     if not properties:
         logger.warning("No GA properties configured in %s — skipping flow", PROPERTIES_PATH)

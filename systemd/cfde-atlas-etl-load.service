@@ -13,9 +13,7 @@ OnFailure=ntfy-notify@%N.service
 Type=oneshot
 WorkingDirectory=/home/davsean/Documents/git/cfde-atlas-etl
 EnvironmentFile=/home/davsean/Documents/git/cfde-atlas-etl/.env
-# Ephemeral in-process Prefect (README "Run"); no server wiring by decision 2026-09-10.
-Environment=PREFECT_API_URL=
-Environment=PREFECT_SERVER_ALLOW_EPHEMERAL_MODE=true
+# Plain scripts (#105): JSON flow logs on stderr land in journald.
 # Opt-in pubsearch: run the Europe PMC search + evidence pass for these programs.
 Environment=PUBSEARCH_PROGRAMS=cfde
 # JATS XML cache off the 95%-full home filesystem.

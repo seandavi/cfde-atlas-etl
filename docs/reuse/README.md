@@ -49,7 +49,7 @@ Questions:
 2. "External" = citing paper has no RePORTER grant from that program. The underlying facts (grant overlap, author overlap) are stored so the rule stays configurable.
 3. Start with PMC open-access full text; state the undercount.
 4. Mining tables live in cdsci-lake as corpus-wide tables (`pmc.accession_mention`, `pmc.name_mention`; drafts in `experiments/pmc_text/models/pmc/`). cfde-atlas-etl pulls the CFDE slice.
-5. No workflow engine: one scan step, cdsci-lake's plain-SQL transform runner, one classify script, and the existing Prefect flow for the Postgres copy.
+5. No workflow engine: one scan step, cdsci-lake's plain-SQL transform runner, one classify script, and the existing flow script for the Postgres copy.
 
 ## Infrastructure
 
