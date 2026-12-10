@@ -15,6 +15,10 @@ WITH src AS (
     UNION ALL
     -- 4DN experiment-set publications (#117); DOI-only ones are already epmc papers or dropped
     SELECT paper, NULL, NULL, FALSE, '4dn', fetched_at FROM fourdn_paper WHERE paper IS NOT NULL
+    UNION ALL
+    -- papers linked to repository datasets (iCite metadata, #114)
+    SELECT 'pmid:' || pmid, title, year, FALSE, 'repo_datasets', repo_as_of()
+    FROM '{{staged:repo_datasets}}/papers.parquet'
 )
 SELECT node_id,
        first(title ORDER BY title IS NULL, title) AS label,

@@ -163,7 +163,8 @@
                   "hosted_by",
                   "dataset_funded_by",
                   "same_as",
-                  "part_of"
+                  "part_of",
+                  "attributed_to"
                 ],
                 "type": "string"
               },
@@ -222,7 +223,8 @@
                   "hosted_by",
                   "dataset_funded_by",
                   "same_as",
-                  "part_of"
+                  "part_of",
+                  "attributed_to"
                 ],
                 "type": "string"
               },

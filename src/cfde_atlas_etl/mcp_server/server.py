@@ -237,6 +237,7 @@ EdgeKind = Literal[
     "dataset_funded_by",
     "same_as",
     "part_of",
+    "attributed_to",
 ]
 
 

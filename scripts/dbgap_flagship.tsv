@@ -1,0 +1,25 @@
+program	phs	version	study_name
+GTEx	phs000424	phs000424.v8.p2	Genotype-Tissue Expression (GTEx)
+GTEx	phs001746	phs001746.v1.p1	A Genomic Atlas of Systemic Interindividual Epigenetic Variation in Humans (GTEx)
+HMP	phs000228	phs000228.v4.p1	HMP Core Microbiome Sampling Protocol A (HMP-A)
+Kids First	phs002172	phs002172.v1.p1	Gabriella Miller Kids First Pediatric Research Project in Microtia in Hispanic Populations
+Kids First	phs002162	phs002162.v1.p1	Kids First: Genetics of  Kidney and Urinary Tract Malformations
+Kids First	phs002161	phs002161.v1.p1	Kids First: Genomic Analysis of Esophageal Atresia and Tracheoesophageal Fistulas and Associated Congenital Anomalies
+Kids First	phs002130	phs002130.v1.p1	Gabriella Miller Kids First Pediatric Research Program in Craniofacial Microsomia
+Kids First	phs001878	phs001878.v2.p1	Kids First: Novel Cancer Susceptibility in Families (from BASIC3)
+Kids First	phs001846	phs001846.v1.p1	Kids First: The Intersection of Childhood Cancer and Birth Defects
+Kids First	phs001738	phs001738.v1.p1	Kids First: Familial Predisposition to Hematopoietic Malignancies (SJFAMILY-HM)
+Kids First	phs001110	phs001110.v3.p1	Kids First: Pediatric Research Project on the Genomic Analysis of Congenital Diaphragmatic Hernia
+Kids First	phs001714	phs001714.v1.p1	Kids First: Genomic Analysis of Treatment Failure in Pediatric Osteosarcoma
+Kids First	phs001997	phs001997.v1.p1	Kids First: Genomics of African and Asian Orofacial Clefts Triads
+Kids First	phs001987	phs001987.v1.p1	Kids First: Enchondromatoses and Related Malignant Tumors
+Kids First	phs001436	phs001436.v1.p1	Discovering the Genetic Basis of Human Neuroblastoma: A Kids First Project
+Kids First	phs001420	phs001420.v1.p1	Kids First: Genomics of Orofacial Cleft Birth Defects in Latin American Families
+Kids First	phs001168	phs001168.v2.p2	Kids First: Genomic Studies of Orofacial Cleft Birth Defects
+Kids First	phs001138	phs001138.v3.p2	GMKF: Kids First Pediatric Research Program in Congenital Heart Disease
+Kids First	phs001178	phs001178.v1.p1	UCLA/Gabriella Miller Kids First Disorders of Sex Development Study
+Kids First	phs001410	phs001410.v1.p1	Kids First: Pediatric Research Project on Adolescent Idiopathic Scoliosis
+Kids First	phs001247	phs001247.v1.p1	GMKF: Congenital Cranial Dysinnervation Disorders (CCDD) and Related Conditions
+Kids First	phs001228	phs001228.v1.p1	Gabriella Miller Kids First (GMKF) Pediatric Research Program in Susceptibility to Ewing Sarcoma Based on Germline Risk and Familial History of Cancer
+exRNA	phs001759	phs001759.v1.p1	Profiles of exRNA in CSF and Plasma from Subarachnoid Hemorrhage Patients
+exRNA	phs001258	phs001258.v1.p1	Total exRNA Profiles from Plasma, Saliva, and Urine of Healthy Subjects
