@@ -117,10 +117,19 @@ def flow(
     return deco
 
 
+def _retryable(exc: Exception) -> bool:
+    """False for HTTP client errors that won't change on retry (4xx except 408 and 429)."""
+    code = getattr(getattr(exc, "response", None), "status_code", None)
+    return not (isinstance(code, int) and 400 <= code < 500 and code not in (408, 429))
+
+
 def retry(
     retries: int, delay_s: float
 ) -> Callable[[Callable[P, Coroutine[Any, Any, R]]], Callable[P, Coroutine[Any, Any, R]]]:
-    """Retry an async function ``retries`` times: delay_s * 2**attempt, plus up to 10% jitter."""
+    """Retry an async function ``retries`` times: delay_s * 2**attempt, plus up to 10% jitter.
+
+    HTTP client errors (4xx other than 408/429) are raised at once: a 404 stays a 404.
+    """
 
     def deco(fn: Callable[P, Coroutine[Any, Any, R]]) -> Callable[P, Coroutine[Any, Any, R]]:
         @functools.wraps(fn)
@@ -129,7 +138,7 @@ def retry(
                 try:
                     return await fn(*args, **kwargs)
                 except Exception as exc:
-                    if attempt == retries:
+                    if attempt == retries or not _retryable(exc):
                         raise
                     wait = delay_s * 2**attempt * (1 + random.random() / 10)
                     logging.getLogger(fn.__module__).warning(
