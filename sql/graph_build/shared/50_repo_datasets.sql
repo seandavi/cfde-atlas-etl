@@ -1,5 +1,5 @@
 -- Repository datasets (dbGaP, GEO, BioProject, SRA study) from the repo_datasets staging run
--- (scripts/stage_repo_datasets.py, #114). Node ids: dataset:dbgap:phs000424 (no version),
+-- (scripts/stage_lake.py, #114). Node ids: dataset:dbgap:phs000424 (no version),
 -- dataset:geo:GSE…, dataset:bioproject:PRJNA…, dataset:sra:SRP…
 CREATE OR REPLACE MACRO repo_ns(accession_type) AS
     CASE accession_type WHEN 'dbgap_study' THEN 'dbgap' WHEN 'geo_series' THEN 'geo'

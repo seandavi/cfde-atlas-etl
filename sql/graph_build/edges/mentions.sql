@@ -62,3 +62,12 @@ SELECT paper_id AS src, 'dataset:' || identifier AS dst, 'deposit' AS relation,
        NULL::VARCHAR[] AS derived_from
 FROM deposit_records
 GROUP BY paper_id, identifier, pks
+UNION ALL BY NAME
+-- PMC open-access full text (#135, cdsci-lake lake.pmc.accession_mention): the identifier is in
+-- the text. Evidence: W3C anchors, text only where the license allows (shared/53_pmc_fulltext.sql).
+SELECT src, dst, NULL AS relation, sections,
+       'cdsci:pmc_fulltext' AS primary_knowledge_source, 'prediction' AS knowledge_level,
+       'text_mining_agent' AS agent_type, 'regex-v1' AS method, pmc_as_of() AS as_of,
+       to_json({pmcid: pmcid, license: license, n_mentions: n_mentions, anchors: anchors}) AS evidence,
+       NULL::VARCHAR[] AS derived_from
+FROM pmc_dataset_edges()

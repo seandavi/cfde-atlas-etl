@@ -72,7 +72,7 @@ class Registry(_Model):
 
     def reuse_programs(self) -> dict[str, tuple[str | None, str]]:
         """{name: (C2M2 DCC slug or None, RePORTER title regex)}: the program grant sets of
-        experiments/reuse and scripts/stage_repo_datasets.py (Bridge2AI as its components)."""
+        experiments/reuse and scripts/stage_lake.py (Bridge2AI as its components)."""
         out: dict[str, tuple[str | None, str]] = {}
         for p in self.programs:
             for c in p.components:

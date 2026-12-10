@@ -1,7 +1,7 @@
 # CFDE program and center registry (#130): the single source for which Common Fund programs
 # partner with CFDE, their resource:<id> graph nodes, C2M2 DCC slugs, CFDE Workbench (DRC)
 # names, portals, grants and name variants. Read by cfde_atlas_etl.cfde_programs (the graph's
-# program/center nodes, program_users, experiments/reuse, scripts/stage_repo_datasets.py).
+# program/center nodes, program_users, experiments/reuse, scripts/stage_lake.py).
 # flows.cfde_programs re-fetches the source pages and warns when they list programs or
 # centers that are not here (or drop ones that are). Hand-curated; the diff is the audit trail.
 #
@@ -21,7 +21,7 @@
 #             coordinating-center awards a title search finds)
 #   names     name variants (portal domains included) for text matching
 #   reporter_title_re  case-sensitive regex over RePORTER project titles: the program's grant
-#             set in scripts/stage_repo_datasets.py and experiments/reuse (null: not used)
+#             set in scripts/stage_lake.py and experiments/reuse (null: not used)
 #
 # Centers: the CFDE centers on cfde.cloud/info/centers (info.cfde.cloud), each with its grant.
 # The sixth CFDE "center", the DCCs, are the programs above.

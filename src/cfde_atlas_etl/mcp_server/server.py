@@ -88,7 +88,7 @@ async def _lifespan(_server: MCPServer) -> AsyncIterator[None]:
 mcp = MCPServer(
     "CFDE Atlas data",
     instructions=INSTRUCTIONS,
-    version="0.2.2",
+    version="0.2.3",
     website_url="https://github.com/seandavi/cfde-atlas-etl",
     lifespan=_lifespan,
     middleware=[telemetry.TelemetryMiddleware("cfde-atlas")],
@@ -244,6 +244,7 @@ EdgeKind = Literal[
     "derived_from",
     "requested_access",
     "resource_funded_by",
+    "mentions_resource",
 ]
 
 
