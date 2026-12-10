@@ -29,4 +29,5 @@ FROM read_json('{{staged:dbgap_requesters}}/requests.ndjson.gz',
 CREATE OR REPLACE TEMP TABLE dbgap_ror AS
 SELECT * FROM read_json('{{staged:dbgap_requesters}}/ror_matches.ndjson.gz',
                         columns = {affiliation: 'VARCHAR', chosen: 'BOOLEAN', ror_id: 'VARCHAR',
-                                   ror_name: 'VARCHAR', country: 'VARCHAR'});
+                                   ror_name: 'VARCHAR', country: 'VARCHAR',
+                                   rejected: 'VARCHAR'});

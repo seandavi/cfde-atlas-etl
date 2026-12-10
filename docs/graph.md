@@ -365,6 +365,13 @@ papers don't join the dataset node) and Pennsieve download metrics.
   institution-like comma segment. So one institution can appear both as `org:ror:…` and
   as a heuristic `org:…` node until its strings are all matched. ROR chose a match for
   82% of the first 5,000 strings.
+  Strings are sent as `sources.ror.ror_query()` (HTML entities decoded, NIH abbreviations
+  such as `MED`, `CTR`, `UNIV` spelled out in all-caps RePORTER / dbGaP strings), and a
+  chosen match is dropped when no name of the org (display, alias, acronym) shares a
+  specific word with the query (`shares_name`, #127: ROR matched every "… MED …" string
+  to College Station Medical Center, "PURDUE UNIVERSITY" to Hue University). Those strings
+  fall back to the heuristic with `method` `ror_rejected` on the org and its `affiliated`
+  / `held_by` edges.
 - **Countries** come from ROR when matched, else `graph.org_country()`: the last
   affiliation segment, with United States detected by name or state + ZIP and a few
   spellings folded.
