@@ -7,6 +7,9 @@ WITH p AS (
            person_key(pi ->> 'last_name', pi ->> 'first_name'), NULL, source, fetched_at
     FROM (SELECT source, fetched_at, unnest(CAST(rec -> 'principal_investigators' AS JSON[])) AS pi
           FROM grant_details)
+    UNION ALL
+    -- DCC deposit records (#118): portal contributors, DataCite creators, exRNA PIs
+    SELECT person, name_key, orcid, source, fetched_at FROM dcc_creator
 )
 SELECT person AS node_id,
        substr(mode(name_key ORDER BY name_key), length('person:name:') + 1) AS label,

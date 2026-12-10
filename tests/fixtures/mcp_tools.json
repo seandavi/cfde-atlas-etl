@@ -164,7 +164,9 @@
                   "dataset_funded_by",
                   "same_as",
                   "part_of",
-                  "attributed_to"
+                  "attributed_to",
+                  "created",
+                  "derived_from"
                 ],
                 "type": "string"
               },
@@ -224,7 +226,9 @@
                   "dataset_funded_by",
                   "same_as",
                   "part_of",
-                  "attributed_to"
+                  "attributed_to",
+                  "created",
+                  "derived_from"
                 ],
                 "type": "string"
               },

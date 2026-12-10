@@ -19,6 +19,9 @@ WITH src AS (
     -- papers linked to repository datasets (iCite metadata, #114)
     SELECT 'pmid:' || pmid, title, year, FALSE, 'repo_datasets', repo_as_of()
     FROM '{{staged:repo_datasets}}/papers.parquet'
+    UNION ALL
+    -- exRNA Atlas analysis references (#118)
+    SELECT 'pmid:' || unnest(pmids), NULL, NULL, FALSE, 'exrna', fetched_at FROM exrna_analysis
 )
 SELECT node_id,
        first(title ORDER BY title IS NULL, title) AS label,

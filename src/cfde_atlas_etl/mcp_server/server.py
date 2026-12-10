@@ -87,7 +87,7 @@ async def _lifespan(_server: MCPServer) -> AsyncIterator[None]:
 mcp = MCPServer(
     "CFDE Atlas data",
     instructions=INSTRUCTIONS,
-    version="0.2.0",
+    version="0.2.1",
     website_url="https://github.com/seandavi/cfde-atlas-etl",
     lifespan=_lifespan,
 )
@@ -238,6 +238,8 @@ EdgeKind = Literal[
     "same_as",
     "part_of",
     "attributed_to",
+    "created",
+    "derived_from",
 ]
 
 

@@ -28,3 +28,32 @@ SELECT 'dataset:' || repo_ns_of(child) || ':' || child AS src,
        to_json({relation: relation, field: source}) AS evidence,
        NULL::VARCHAR[] AS derived_from
 FROM '{{staged:repo_datasets}}/part_of.parquet'
+UNION ALL BY NAME
+-- DCC deposit records (#118): a HuBMAP / SenNet dataset -> the collection listing it, a
+-- HuBMAP dataset -> the dbGaP study holding its sequence data; an exRNA analysis -> its
+-- study and the GEO / dbGaP / BioProject / SRA records it names.
+SELECT src, dst, 'dcc_api:' || portal AS primary_knowledge_source,
+       'knowledge_assertion' AS knowledge_level, 'automated_agent' AS agent_type,
+       NULL::VARCHAR AS method, max(fetched_at) AS as_of,
+       to_json({field: field, sra_experiment: max(sra)}) AS evidence,
+       NULL::VARCHAR[] AS derived_from
+FROM (
+    SELECT 'dataset:' || d.identifier AS src, 'dataset:' || c.identifier AS dst, c.portal,
+           'datasets' AS field, NULL AS sra, c.fetched_at
+    FROM (SELECT *, unnest(datasets).uuid AS member FROM portal_entity
+          WHERE entity_type = 'Collection') c
+    JOIN portal_entity d ON d.uuid = c.member AND d.portal = c.portal
+    UNION ALL
+    SELECT 'dataset:' || identifier, 'dataset:dbgap:' || regexp_extract(dbgap_study_url, 'phs\d{6}'),
+           portal, 'dbgap_study_url', regexp_extract(dbgap_sra_experiment_url, '[SDE]RX\d+'),
+           fetched_at
+    FROM portal_entity WHERE regexp_extract(dbgap_study_url, 'phs\d{6}') <> ''
+    UNION ALL
+    SELECT 'dataset:' || identifier, 'dataset:' || study, 'exrna', 'StudyID', NULL, fetched_at
+    FROM exrna_analysis
+    UNION ALL
+    SELECT 'dataset:' || identifier, 'dataset:' || repo_ns_of(a) || ':' || a, 'exrna',
+           'ExtDBRefs', NULL, fetched_at
+    FROM (SELECT *, unnest(accessions) AS a FROM exrna_analysis)
+)
+GROUP BY src, dst, portal, field
