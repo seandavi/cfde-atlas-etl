@@ -13,6 +13,7 @@ Questions:
 | [prior-art.md](prior-art.md) | How others measure data reuse; what to borrow |
 | [cfde-dataset-inventory.md](cfde-dataset-inventory.md) | Q1 inventory; first pass at Q2/Q3 from pre-extracted link tables |
 | [text-engine-benchmark.md](text-engine-benchmark.md) | Infrastructure for mining PMC full text |
+| [classifier.md](classifier.md) | Q2: the validated reuse classifier (#136): rubric, questions, evaluation, thresholds |
 
 ## Why this matters to NIH
 

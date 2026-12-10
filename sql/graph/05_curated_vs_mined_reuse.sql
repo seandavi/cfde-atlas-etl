@@ -1,21 +1,20 @@
 -- Curated "uses" (portal publication lists, #116) vs text-mined mentions, per list and
 -- resource. curated: papers on the list; outside: the list marks them as not the
--- program's own (consortium = false; null when the list doesn't say); mentioned: the
--- full-text scan (cfde-atlas:dataset_mentions) finds a mention of one of the resource's
--- datasets (hosted_by, or attributed_to for repository datasets such as GTEx's dbGaP
+-- program's own (consortium = false; null when the list doesn't say); mentioned: a
+-- text-mined mention labeled by ONE method (mention_label: the reuse classifier, heuristic-v1
+-- only where it has no row; graph_pgq --label-method) of one of the resource's datasets (hosted_by, or attributed_to for repository datasets such as GTEx's dbGaP
 -- studies; any relation); any_route: a mentions edge from any route (repository paper
--- links, DCC records, the scan); mined_reuse: of the scan's, a
+-- links, DCC records, the scans); mined_reuse: of the mentioned, a
 -- reuse/mixed mention. mined_reuse_all: every paper with a reuse/mixed mention of the
 -- resource's datasets; not_listed: those the list doesn't have. Resources with no
 -- dataset in the graph (impc, ...) have no mentions at all.
 WITH dataset_resource AS (
     SELECT DISTINCT src, dst FROM edge_routes WHERE kind IN ('hosted_by', 'attributed_to')
 ),
-mined AS (  -- text-mined mentions only (not repository or DCC-declared links)
+mined AS (  -- text-mined mentions, labeled by ONE method (mention_label, graph_pgq --label-method)
     SELECT h.dst AS resource, m.src AS paper,
            bool_or(m.relation IN ('reuse', 'mixed')) AS reuse
-    FROM edge_routes m JOIN dataset_resource h ON h.src = m.dst
-    WHERE m.kind = 'mentions' AND m.primary_knowledge_source = 'cfde-atlas:dataset_mentions'
+    FROM mention_label m JOIN dataset_resource h ON h.src = m.dst
     GROUP BY 1, 2
 ),
 any_route AS (  -- a mentions edge from any route (repositories, DCC records, scans)

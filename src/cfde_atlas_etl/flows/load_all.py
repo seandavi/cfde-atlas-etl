@@ -51,6 +51,7 @@ from cfde_atlas_etl.flows.publications import load_publications
 from cfde_atlas_etl.flows.pubsearch_evidence import pubsearch_evidence
 from cfde_atlas_etl.flows.pubsearch_run import pubsearch_run
 from cfde_atlas_etl.flows.refresh_inventory import refresh_inventory
+from cfde_atlas_etl.flows.reuse_classifier import reuse_classifier
 from cfde_atlas_etl.flows.ror_match import ror_match
 from cfde_atlas_etl.runlog import flow
 
@@ -169,8 +170,15 @@ async def load_all() -> dict[str, Any]:
     # ROR matching reads graph.v_* (live views), so it can run before the rebuild (#89).
     name, ror = await _safe("ror_match", ror_match)
     results[name] = ror
-    # The graph as parquet files (GRAPH_OUT_DIR), then typed graph.n_* / graph.e_* tables
-    # and the graph.nodes / graph.edges views over them.
+    # The graph as parquet files (GRAPH_OUT_DIR); the reuse classifier labels this build's
+    # mention pairs (cached by input, so only new pairs cost anything, #136); then the final
+    # build, typed graph.n_* / graph.e_* tables and the graph.nodes / graph.edges views.
+    # A failed classifier leaves its last staged run in place and the build reads that.
+    name, pre = await _safe("graph_files_pre", partial(graph_files, load=False))
+    results[name] = pre
+    if not isinstance(pre, Exception):
+        name, rcl = await _safe("reuse_classifier", reuse_classifier)
+        results[name] = rcl
     name, gf = await _safe("graph_files", graph_files)
     results[name] = gf
 

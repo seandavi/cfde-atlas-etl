@@ -20,10 +20,13 @@ logger = logging.getLogger(__name__)
 
 
 @flow("graph-files")
-async def graph_files() -> dict[str, Any]:
+async def graph_files(load: bool = True) -> dict[str, Any]:
+    """Build the files; load them into Postgres unless `load` is False."""
     url = get_settings().database_url
     m = await asyncio.to_thread(graph_build.build, url)
     logger.info("graph files built: %s", m["counts"])
+    if not load:
+        return {"manifest": m}
     loaded = await asyncio.to_thread(graph_build.load_postgres, url)
     logger.info("graph.n_* / graph.e_* loaded: %s", loaded)
     return {"manifest": m, "loaded": loaded}

@@ -199,7 +199,7 @@ slots:
   nih_profile_id:
     description: NIH RePORTER PI profile id.
   relation:
-    description: "deposit | reuse | mixed | reference | unclear (heuristic keyword label: a triage signal, not a verdict). deposit for a repository's own paper link; null when the route does not label mentions (Europe PMC annotations, Data Citation Corpus)."
+    description: "deposit | reuse | mixed | reference | unclear. heuristic-v1: a keyword label (a triage signal, not a verdict); a repository's own paper link: deposit; the reuse classifier (cfde-atlas:reuse_classifier, #136): its coarse class (deposit; reuse = any reuse_* use type; reference = mention_only) when relation_probability >= 0.6, else unclear. Null when the route does not label mentions (Europe PMC annotations, Data Citation Corpus, the regex-v1 full-text scan)."
   sections:
     multivalued: true
     description: Paper sections the identifier was found in.
@@ -207,6 +207,28 @@ slots:
   names:
     multivalued: true
     description: The dictionary names that matched (e.g. GTEx, Genotype-Tissue Expression).
+  # --- #136 reuse classifier (mentions, mentions_resource)
+  use_type:
+    description: >-
+      Reuse classifier label (cfde-atlas:reuse_classifier, #136; rubric in
+      docs/reuse/classifier.md): deposit | reuse_analysis | reuse_methods | reuse_background |
+      mention_only | unclear, the model's most probable choice. Null on other routes.
+  use_type_probability:
+    range: float
+    description: Model probability of use_type (0-1). Null on other routes.
+  relation_probability:
+    range: float
+    description: >-
+      Summed model probability of the coarse class (deposit; reuse = reuse_analysis +
+      reuse_methods + reuse_background; reference = mention_only + unclear) behind relation;
+      relation is set only at >= 0.6 (unclear below). Null on other routes.
+  attribution_probability:
+    range: float
+    description: >-
+      Model probability that the dataset is the program's own data rather than a
+      program-funded lab's own study or a parent cohort; asked only for datasets linked to
+      the program through a repository route (attributed_to r2_link | r3_grant |
+      r4_dbgap_name); >= 0.5 reads as yes. Null otherwise.
   # --- person identity (#113)
   orcid:
     description: ORCID (bare, e.g. 0000-0002-1825-0097) of an ORCID-keyed person; null for name-keyed people.
@@ -469,9 +491,14 @@ classes:
       study names in mwTab PR:/ST:PUBLICATIONS (dcc_api:metabolomics, #98) or a SPARC
       dataset's externalPublications IsDescribedBy (dcc_api:sparc, #99), relation deposit;
       or the PMC open-access full text has the identifier (cdsci:pmc_fulltext, method regex-v1,
-      no relation label, #135), with W3C anchors in evidence (see MentionsResource).
+      no relation label, #135), with W3C anchors in evidence (see MentionsResource); or the
+      reuse classifier's reading of those sentences (cfde-atlas:reuse_classifier, prediction /
+      computational_model, method clef-flash-v1, #136): use_type, relation and attribution with
+      their probabilities; evidence {model, input_sha, n_mentions, use_type_probabilities,
+      attribution_route, classified_at}, no text (the anchors are on the sibling rows).
     exact_mappings: [biolink:mentions]
-    slots: [relation, sections]
+    slots: [relation, sections, use_type, use_type_probability, relation_probability,
+            attribution_probability]
     slot_usage:
       src: {range: Paper}
       dst: {range: Dataset}
@@ -650,9 +677,11 @@ classes:
       license, n_mentions and up to 10 anchors (W3C Web Annotation selectors: passage_sha,
       section_type, start / end, quote_sha; the text fields exact / prefix / suffix / sentence
       only where the article license allows, CC BY or CC0, #106), the same shape as the
-      cdsci:pmc_fulltext mentions rows.
+      cdsci:pmc_fulltext mentions rows. The reuse classifier (#136) adds one row per pair
+      (cfde-atlas:reuse_classifier, prediction / computational_model, method clef-flash-v1)
+      with use_type, relation and their probabilities (see Mentions).
     exact_mappings: [biolink:mentions]
-    slots: [sections, names]
+    slots: [sections, names, relation, use_type, use_type_probability, relation_probability]
     slot_usage:
       src: {range: Paper}
       dst: {range: Resource}

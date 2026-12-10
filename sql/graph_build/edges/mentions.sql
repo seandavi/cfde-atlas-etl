@@ -71,3 +71,9 @@ SELECT src, dst, NULL AS relation, sections,
        to_json({pmcid: pmcid, license: license, n_mentions: n_mentions, anchors: anchors}) AS evidence,
        NULL::VARCHAR[] AS derived_from
 FROM pmc_dataset_edges()
+UNION ALL BY NAME
+-- Reuse classifier (#136): its reading of the sentences above, no text (shared/55_reuse_classifier.sql).
+-- Only pairs whose ends are still nodes (the staged run may predate this build).
+SELECT r.* FROM reuse_pred_edges('dataset') r
+SEMI JOIN n_paper p ON p.node_id = r.src
+SEMI JOIN n_dataset d ON d.node_id = r.dst

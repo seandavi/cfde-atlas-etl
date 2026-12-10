@@ -21,6 +21,8 @@ import duckdb
 
 from cfde_atlas_etl.graph_build import out_root
 
+LABEL_METHOD = "clef-flash-v1"  # the one mention-label method queries count (#136)
+
 QUERY_DIR = Path(__file__).resolve().parents[3] / "sql" / "graph"
 
 # Edge files keep one row per source; the property graph wants one row per link.
@@ -46,8 +48,22 @@ CREATE OR REPLACE TABLE affiliated AS
 CREATE OR REPLACE TABLE pi_of AS SELECT DISTINCT src, dst FROM '{d}/edges/pi_of.parquet';
 CREATE OR REPLACE TABLE held_by AS
     SELECT DISTINCT src, dst, country FROM '{d}/edges/held_by.parquet';
+-- Mention labels from ONE method ({label_method}, default the reuse classifier; heuristic-v1
+-- only for pairs it has no row for) plus asserted links; unlabeled routes (regex, Europe PMC,
+-- Data Citation Corpus) only say the pair exists. Heuristic and classifier rows never both
+-- count (#136); the build's labeled_mentions() applies the same rule.
+CREATE OR REPLACE TABLE mention_label AS
+    WITH m AS (SELECT * FROM '{d}/edges/mentions.parquet')
+    SELECT src, dst, relation, method FROM m WHERE method = '{label_method}'
+    UNION ALL
+    SELECT src, dst, relation, method FROM m h WHERE method = 'heuristic-v1' AND NOT EXISTS (
+        SELECT 1 FROM m c WHERE c.method = '{label_method}' AND c.src = h.src AND c.dst = h.dst);
 CREATE OR REPLACE TABLE mentions AS
-    SELECT DISTINCT src, dst, relation FROM '{d}/edges/mentions.parquet';
+    SELECT DISTINCT src, dst, relation FROM (
+        SELECT src, dst, relation FROM '{d}/edges/mentions.parquet'
+        WHERE knowledge_level = 'knowledge_assertion'
+        UNION ALL SELECT src, dst, relation FROM mention_label
+        UNION ALL SELECT src, dst, NULL FROM '{d}/edges/mentions.parquet' WHERE relation IS NULL);
 CREATE OR REPLACE TABLE hosted_by AS SELECT DISTINCT src, dst FROM '{d}/edges/hosted_by.parquet';
 CREATE OR REPLACE TABLE dataset_funded_by AS
     SELECT DISTINCT src, dst FROM '{d}/edges/dataset_funded_by.parquet';
@@ -99,11 +115,13 @@ EDGE TABLES (
 """
 
 
-def connect(db: str = ":memory:", build: Path | None = None) -> duckdb.DuckDBPyConnection:
+def connect(
+    db: str = ":memory:", build: Path | None = None, label_method: str = LABEL_METHOD
+) -> duckdb.DuckDBPyConnection:
     build = (build or out_root() / "latest").resolve()
     con = duckdb.connect(db)
     con.sql("INSTALL duckpgq FROM community; LOAD duckpgq;")
-    con.sql(LOAD_SQL.format(d=build))
+    con.sql(LOAD_SQL.format(d=build, label_method=label_method.replace("'", "")))
     con.sql(GRAPH_SQL)
     return con
 
@@ -129,9 +147,14 @@ def main() -> None:
     p.add_argument("--db", default=":memory:", help="DuckDB file to build (default in-memory)")
     p.add_argument("--build", type=Path, help="graph build dir (default <GRAPH_OUT_DIR>/latest)")
     p.add_argument("--query", action="append", help="Run only these sql/graph/<name>.sql")
+    p.add_argument(
+        "--label-method",
+        default=LABEL_METHOD,
+        help="mention-label method the queries count (heuristic-v1 to compare)",
+    )
     p.add_argument("--shell", action="store_true", help="Open a Python REPL with `con`")
     a = p.parse_args()
-    con = connect(a.db, a.build)
+    con = connect(a.db, a.build, a.label_method)
     if a.shell:
         code.interact(local={"con": con}, banner="DuckPGQ graph `cfde` loaded; try con.sql(...)")
     else:
