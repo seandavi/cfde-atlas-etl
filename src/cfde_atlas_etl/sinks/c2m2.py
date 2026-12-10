@@ -1,9 +1,9 @@
 """Postgres sink for C2M2 datapackages.
 
 Uses psycopg's binary-COPY for the per-table bulk inserts (10M+ row tables).
-Idempotency lives in `raw.c2m2_bundles`: we DELETE existing rows for the
-(dcc_id, submission_date) tuple before COPY-ing, so re-ingest is safe and
-the row_counts map stays accurate.
+Idempotency lives in `raw.c2m2_bundles`: we DELETE every existing row for the
+DCC before COPY-ing, so re-ingest is safe, a newer submission replaces the
+older one, and the row_counts map stays accurate.
 """
 
 from __future__ import annotations
@@ -36,6 +36,20 @@ async def fetch_bundle_status(
         )
         row = await cur.fetchone()
     return (row[0], row[1]) if row else None
+
+
+async def fetch_latest_submission(dcc_id: str) -> dt.date | None:
+    """Newest submission_date the ledger knows for this DCC (any status), or None."""
+    settings = get_settings()
+    async with (
+        await psycopg.AsyncConnection.connect(settings.database_url) as conn,
+        conn.cursor() as cur,
+    ):
+        await cur.execute(
+            "SELECT max(submission_date) FROM raw.c2m2_bundles WHERE dcc_id = %s", (dcc_id,)
+        )
+        row = await cur.fetchone()
+    return row[0] if row else None
 
 
 async def mark_bundle_in_progress(
@@ -99,6 +113,12 @@ async def mark_bundle_ok(
             """,
             (json.dumps(row_counts), dcc_id, submission_date),
         )
+        # Older submissions' rows were deleted by reset_dcc_rows.
+        await cur.execute(
+            "UPDATE raw.c2m2_bundles SET status = 'superseded' "
+            "WHERE dcc_id = %s AND submission_date < %s AND status <> 'superseded'",
+            (dcc_id, submission_date),
+        )
         await conn.commit()
 
 
@@ -124,31 +144,27 @@ async def mark_bundle_failed(
         await conn.commit()
 
 
-async def reset_bundle_rows(
-    *,
-    table: C2M2Table,
-    dcc_id: str,
-    submission_date: dt.date,
-) -> None:
-    """Delete rows previously loaded for this (dcc_id, submission_date) tuple.
+async def reset_dcc_rows(*, table: C2M2Table, dcc_id: str) -> None:
+    """Delete every row this DCC loaded into `table`, from any submission.
 
-    Ontology + dcc tables are global (shared across DCC submissions) so we only
-    purge the per-DCC association/entity tables. Ontology tables are upserted
-    by id below instead.
+    A bundle is the DCC's full current state, so the newest one replaces all
+    earlier rows (#103: HuBMAP `file` had piled up 15M rows over 3 submissions).
+    This must run before the COPY: inserts are ON CONFLICT DO NOTHING, so a
+    stale row would otherwise block the new row with the same key.
+
+    Ontology + dcc tables are global (shared across DCCs) and are upserted by id
+    instead.
     """
     if table.kind == "ontology" or table.tsv_name == "dcc":
         return
     settings = get_settings()
+    schema, name = table.table.split(".", 1)
+    stmt = sql.SQL("DELETE FROM {tbl} WHERE dcc_id = %s").format(tbl=sql.Identifier(schema, name))
     async with (
         await psycopg.AsyncConnection.connect(settings.database_url) as conn,
         conn.cursor() as cur,
     ):
-        if "dcc_id" in table.columns or table.tsv_name not in {"dcc", "id_namespace"}:
-            schema, name = table.table.split(".", 1)
-            stmt = sql.SQL("DELETE FROM {tbl} WHERE dcc_id = %s AND submission_date = %s").format(
-                tbl=sql.Identifier(schema, name),
-            )
-            await cur.execute(stmt, (dcc_id, submission_date))
+        await cur.execute(stmt, (dcc_id,))
         await conn.commit()
 
 

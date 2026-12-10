@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import io
+import zipfile
 from pathlib import Path
 
 from cfde_atlas_etl.sources.c2m2 import (
@@ -67,3 +69,40 @@ def test_dcc_table_has_tsv_column_aliasing() -> None:
     assert table.header_for("dcc_id") == "id"
     # Non-aliased column passes through.
     assert table.header_for("dcc_name") == "dcc_name"
+
+
+def _zip(members: dict[str, str]) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        for name, text in members.items():
+            zf.writestr(name, text)
+    return buf.getvalue()
+
+
+def test_iter_bundle_rows_matches_member_basename_exactly() -> None:
+    # #103: `project.tsv` used to match `collection_defined_by_project.tsv` (and
+    # `gene.tsv` -> `collection_gene.tsv`), whichever came first in the zip.
+    content = _zip(
+        {
+            "pkg/collection_defined_by_project.tsv": (
+                "collection_id_namespace\tcollection_local_id\tproject_id_namespace\t"
+                "project_local_id\nns\tc1\tns\tp1\n"
+            ),
+            "pkg/project.tsv": (
+                "id_namespace\tlocal_id\tpersistent_id\tcreation_time\tabbreviation\tname\t"
+                "description\nns\tp1\t\t\tP1\tProject one\t\n"
+            ),
+            "pkg/collection_gene.tsv": (
+                "collection_id_namespace\tcollection_local_id\tgene\nns\tc1\tENSG1\n"
+            ),
+            "__MACOSX/pkg/._gene.tsv": "\x00\x05junk",
+            "pkg/gene.tsv": "id\tname\tdescription\tsynonyms\torganism\nENSG1\tTP53\t\t\t\n",
+        }
+    )
+    with open_bundle(content) as zf:
+        projects = list(iter_bundle_rows(zf, C2M2_TABLES_BY_TSV["project"]))
+        genes = list(iter_bundle_rows(zf, C2M2_TABLES_BY_TSV["gene"]))
+        cdbp = list(iter_bundle_rows(zf, C2M2_TABLES_BY_TSV["collection_defined_by_project"]))
+    assert projects == [("ns", "p1", None, None, "P1", "Project one", None)]
+    assert genes == [("ENSG1", "TP53", None, None, None)]
+    assert cdbp == [("ns", "c1", "ns", "p1")]

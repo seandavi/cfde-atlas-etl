@@ -102,6 +102,15 @@ C2M2_TABLES: tuple[C2M2Table, ...] = (
         ),
         "entity",
         pk=("project_id_namespace", "project_local_id"),
+        tsv_columns=(
+            "id_namespace",
+            "local_id",
+            "persistent_id",
+            "creation_time",
+            "abbreviation",
+            "name",
+            "description",
+        ),
     ),
     C2M2Table(
         "id_namespace",
@@ -135,6 +144,7 @@ C2M2_TABLES: tuple[C2M2Table, ...] = (
             "bundle_collection_id_namespace",
             "bundle_collection_local_id",
             "dbgap_study_id",
+            "access_url",
         ),
         "entity",
         pk=("id_namespace", "local_id"),
@@ -151,6 +161,7 @@ C2M2_TABLES: tuple[C2M2Table, ...] = (
             "creation_time",
             "sample_prep_method",
             "anatomy",
+            "biofluid",
         ),
         "entity",
         pk=("id_namespace", "local_id"),
@@ -606,9 +617,17 @@ def iter_bundle_rows(zf: zipfile.ZipFile, table: C2M2Table) -> Iterable[tuple[st
 
 
 def _candidate_member_names(zf: zipfile.ZipFile, tsv_name: str) -> list[str]:
-    """Frictionless packages can nest TSVs under either '<root>/' or directly. Find one."""
+    """Frictionless packages can nest TSVs under either '<root>/' or directly. Find one.
+
+    Match the basename exactly: a suffix match lets `project.tsv` pick up
+    `collection_defined_by_project.tsv` (#103). Skip macOS `__MACOSX/` resource forks.
+    """
     target = f"{tsv_name}.tsv"
-    return [n for n in zf.namelist() if n.endswith("/" + target) or n.endswith(target)]
+    return [
+        n
+        for n in zf.namelist()
+        if (n == target or n.endswith("/" + target)) and not n.startswith("__MACOSX/")
+    ]
 
 
 def _blank_to_none(v: Any) -> Any:
