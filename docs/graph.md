@@ -475,9 +475,9 @@ uv run python -m cfde_atlas_etl.scripts.graph_pgq --query 09_fulltext_routes   #
 
 Development build 2026-12-10 (models run on a local copy of the 2026-06 passages; the lake
 holds 2026-10): `mentions` gains 7,755 rows (5,515 papers, 3,537 datasets; 4,923 with
-publishable text), `mentions_resource` 54,533 (GTEx 32,306, HMP 9,664, LINCS 3,355, KOMP2 2,649,
-Metabolomics 1,901, 4DN 1,042, ...), and paper nodes go from 35,320 to 79,159 (43,839 known only
-from the full text, almost all through `mentions_resource`).
+publishable text), `mentions_resource` 53,962 (GTEx 32,306, HMP 9,664, LINCS 3,355, KOMP2 2,649,
+Metabolomics 1,901, 4DN 1,042, ...; programs are the #130 registry's), and paper nodes go from
+35,320 to 78,660 (43,340 known only from the full text, almost all through `mentions_resource`).
 
 Precision of the kept ambiguous mentions, 50 random kept mentions per name, judged by
 reading the sentence: SPARC 50/50 (43/50 before the other-meaning list gained osteogenic
@@ -517,10 +517,9 @@ papers naming the program (`names_program`). Development build:
 | glygen | 1 | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 1 | 141 |
 | b2ai_voice | 1 | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 20 |
 | cm4ai | 1 | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 5 |
-| udn | — | — | — | — | — | — | — | — | — | 593 |
 | bridge2ai | — | — | — | — | — | — | — | — | — | 119 |
 | smaht | — | — | — | — | — | — | — | — | — | 27 |
-| 24 rows                                                                                                                             11 columns |
+| a2cps | — | — | — | — | — | — | — | — | — | 22 |
 
 The full-text scan finds most of the papers for the DCC portals (Metabolomics 1,480 of 2,107,
 4DN 1,003 of 1,293, HuBMAP 308 of 396, SenNet 131 of 165; for Metabolomics 620 of them by no
