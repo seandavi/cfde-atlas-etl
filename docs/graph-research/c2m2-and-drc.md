@@ -397,3 +397,119 @@ To reproduce the loader-bug scan, run `_candidate_member_names` logic over
 first match isn't `<table>.tsv`. Every latest bundle has at least 8 such tables; 4DN,
 IDG and MW also lose `collection` and/or `subject`/`biosample`, and GEO loses
 `project`.
+
+## Portal URLs in C2M2 (verified 2026-12-09, after the #103 re-ingest)
+
+Every URL-valued column in `c2m2.*`, from the re-ingested latest bundles (one per DCC;
+`file.access_url` and `biosample.biofluid` are loaded since migration 0043). Rows are
+current Postgres counts; the counts in sections 1 and 2 predate the loader fix. "Resolves
+to" comes from one `curl -L` per pattern on 2026-12-09 from onclappc02. The probe SQL is
+at the end of this section.
+
+### Columns that hold URLs
+
+| column | rows with a URL or CURIE | what it is |
+|---|---|---|
+| `file.access_url` | 15.94M of 16.11M | where the bytes are: DRS, HTTPS download, `s3://`, `gs://`, `ftp://`, or (HuBMAP, SenNet) the dataset DOI |
+| `file.persistent_id` | 0.68M | 4DN portal file page, KF CRDC DRS, SPARC `sparc.drs:`, IDG S3 JSON, cm4ai DOI/ARK. Empty in the latest HuBMAP, HMP and GlyGen bundles (the older HuBMAP `drs://drs.hubmapconsortium.org/…` values are gone with the superseded rows) |
+| `collection.persistent_id` | 49.7k URLs + CURIEs | dataset DOIs (HuBMAP, SenNet, SPARC), 4DN experiment-set pages, LINCS dataset pages, IDG pages, exRNA `geo:`/`dbgap:`/`bioproject:` CURIEs |
+| `project.persistent_id` | 4,139 URLs + 1,145 CURIEs | MW project DOIs, GlyGen array pages, KF dbGaP study pages, SPARC RePORTER links, SCGE study pages, GEO-DCC `NCBIGEO:GSE…` |
+| `biosample.persistent_id` | 483k | MW sample pages (477k), 4DN biosample pages, SCGE record pages |
+| `subject.persistent_id` | 1,933 | LINCS cell-line pages, 4DN, SCGE models, Cellosaurus |
+| `dcc.dcc_url` | 16 | DCC homepages |
+| `file.dbgap_study_id` | 71.9k (HuBMAP) | a dbGaP study-page URL instead of a `phs` accession |
+| `file.local_id`, `collection.local_id` | GTEx 665 + 111, IDG 70 | GTEx uses its `gs://` paths as IDs; IDG uses S3 URLs |
+| `id_namespace.id`, `*_id_namespace` | — | namespace URIs (`tag:…`, `https://data.4dnucleome.org`); identifiers, not pages |
+
+### Hosts and patterns per DCC
+
+| DCC | column | host / pattern | rows | resolves to |
+|---|---|---|---|---|
+| hubmap | collection `persistent_id`, file `access_url` | `doi.org/10.35079/HBM…` | 8,155 collections; all 12.07M files point at their dataset DOI | DOI → **portal dataset page** `portal.hubmapconsortium.org/browse/dataset/<uuid>` |
+| sennet | collection `persistent_id`, file `access_url` | `doi.org/10.60586/SNT…` | 4,618; 154,612 files | DOI → **portal dataset page** `data.sennetconsortium.org/dataset?uuid=…` |
+| sparc | collection `persistent_id` | `doi.org/10.26275/…` | 388 | DOI → **portal dataset page** `sparc.science/datasets/<n>/version/<v>` |
+| sparc | file `access_url` / `persistent_id` | `services.scicrunch.io/ga4gh/drs/v1/objects/<uuid>` / `sparc.drs:package/<uuid>` | 175,471 | DRS (sample: 500 after redirect) |
+| sparc | project | `projectreporter.nih.gov/reporterapi.cfm?PROJECTNUM=…` 71; `sparc.science/about/consortia/…` 5 | 78 | RePORTER (grant); `projectreporter.nih.gov` didn't resolve from onclappc02 |
+| 4dn | collection / file / biosample / subject `persistent_id` | `data.4dnucleome.org/<4DNES…/4DNFI…/4DNBS…/4DNSR…>` | 10,232 / 54,503 / 4,572 / 529 | **portal pages** (`/experiment-set-replicates/4DNES…/`, `/files-fastq/4DNFI…/`) |
+| 4dn | file `access_url` | `drs://data.4dnucleome.org/4DNFI…` | 54,503 | DRS JSON (200) |
+| metabolomics | project `persistent_id` | `dx.doi.org/10.21228/…` | 2,890 | DOI → **portal project page** `…/DRCCMetadata.php?Mode=Project&ProjectID=PR…` |
+| metabolomics | biosample `persistent_id` | `metabolomicsworkbench.org/data/DRCCMetadata.php?Mode=Sample…` | 476,563 | portal sample page |
+| metabolomics | file `access_url` | `metabolomicsworkbench.org/studydownload/ST….zip` | 8,366 | **download** (`application/zip`) |
+| lincs | collection / subject `persistent_id` | `lincsportal.ccs.miami.edu/datasets/view/EDG-…`, `/cells/#/view/LCL-…` | 409 / 1,366 | **host times out** (portal likely retired; unverified) |
+| lincs | file `access_url` | `drs://drs.lincs-dcic.org/<md5>` 1.45M; `s3.amazonaws.com/lincs-dcic/…` 41k; `synapse.org` 7 | 1.50M | DRS JSON (200); S3 downloads |
+| lincs | project | `ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE…` 4; `clue.io`, `maayanlab.cloud/sigcom-lincs`, `lincsproject.org`, `synapse.org` | 17 | GEO, tool and homepage links |
+| glygen | project `persistent_id` | `glygen.org/glygenarray/public/AD…` | 989 | **GlyGen array repository page** (200) |
+| glygen | file `access_url` | `drs://glygen.ccrc.uga.edu/<n>` 1,897; `drs://dsapi.glygen.org/drs/GLY_…` 124 | 2,021 | `glygen.ccrc.uga.edu` times out; `dsapi.glygen.org` DRS JSON (200) |
+| idg | collection `persistent_id` | `druggablegenome.net/cfde_idg_…collection_…` 25,867; bare UUIDs and `<gene>_associations` 48,876 | 74,743 | sample **404** |
+| idg | file `persistent_id`, `local_id` | `kmc-idg.s3[.us-east-2].amazonaws.com/{ismms/harmonizome,ismms/drugmonizome,unm/tcrd,unm/drugcentral}/…`; `maayanlab-public.s3…` | 75.9k | S3 JSON downloads (200) |
+| kidsfirst | file `persistent_id` | `drs://nci-crdc.datacommons.io/dg.4DFC/<uuid>` | 370,371 | CRDC DRS JSON (200) |
+| kidsfirst | file `access_url` | `s3://` buckets: `kf-study-us-east-1-prd-sd-<study>`, `kf-strides-…`, `cds-<n>-phs002517-…`, `opendata-chop-…`, `kf-seq-data-<center>` (about 70 buckets) | 1.36M | cloud buckets; names embed the KF study ID (`sd-…`) and sometimes the dbGaP `phs` |
+| kidsfirst | project `persistent_id` | `ncbi.nlm.nih.gov/projects/gap/cgi-bin/study.cgi?study_id=phs…` | 44 | **dbGaP study page** (200) |
+| hmp | file `access_url` | `s3://hmpdcc/{ihmp,hmp1,…}/…` | 251,134 | S3 bucket; paths embed BioProject and SRS IDs |
+| exrna | collection `persistent_id` | `geo:GSE…` 65, `dbgap:phs…` 18, `bioproject:PRJ…` 3 (some lists) | 82 | repository CURIEs |
+| exrna | file `access_url` | `ftps.genboree.org/exRNA-atlas/…` | 336,426 | **host times out** |
+| ncbigeo | project `persistent_id` | `NCBIGEO:GSE…` | 1,145 | CURIE |
+| ncbigeo | file `access_url` | `ftp.ncbi.nlm.nih.gov/geo/{samples,series}/…` 17,420; `sra-pub-run-odp.s3.amazonaws.com/sra/SRR…` 14,699 | 32,119 | downloads |
+| gtex | file `access_url`, `local_id`; collection `local_id` | `gs://adult-gtex/…`, `gs://egtex/…` | 665 files, 111 collections | GCS buckets; collection `persistent_id` is a bare UUID |
+| scge | project / biosample / subject `persistent_id` | `scge.mcw.edu/toolkit/data/{experiments,models}/…` | 119 / 1,885 / 36 | **portal study/experiment pages** (200) |
+| b2ai_voice | project, file `access_url` | `physionet.org/content/b2ai-voice/`, `synapse.org/b2ai_voice_adult`, `b2ai-voice.org`; `physionet.org/files/…?download` 152 | 5 + 152 | **PhysioNet dataset page** (200, redirects to the current version); downloads |
+| cm4ai | file | `doi.org/10.18130/…` (UVA Dataverse), `n2t.net/ark:59853/…` (→ `fairscape.net`), `ftp://massive-ftp.ucsd.edu/…`, `ncbi…/bioproject/…` | 9 | DOI, ARK, MassIVE, BioProject |
+| all 16 | `dcc.dcc_url` | homepages: `hubmapconsortium.org`, `sennetconsortium.org`, `sparc.science`, `gtexportal.org/home/`, `metabolomicsworkbench.org`, `dcic.4dnucleome.org`, `lincsproject.org`, `glygen.org`, `druggablegenome.net`, `kidsfirstdrc.org`, `hmpdacc.org`, `exrna-atlas.org`, `ncbi.nlm.nih.gov/geo/`, `scge.mcw.edu`, `b2ai-voice.org`, `cm4ai.org` | 16 | homepages |
+
+Takeaways:
+
+- **Dataset landing pages exist for 8 DCCs**: HuBMAP, SenNet and SPARC through dataset
+  DOIs; MW through project DOIs; 4DN, SCGE and GlyGen (arrays) through direct portal
+  URLs; Bridge2AI voice through PhysioNet. That's about 27k dataset-grade pages.
+- **The portal host is often not the `dcc_url` host**: HuBMAP `portal.hubmapconsortium.org`
+  vs `hubmapconsortium.org`, SenNet `data.sennetconsortium.org` vs
+  `sennetconsortium.org`, 4DN `data.4dnucleome.org` vs `dcic.4dnucleome.org`. GA4
+  properties may sit on either.
+- **HuBMAP and SenNet put the dataset DOI in `file.access_url`**, so files roll up to their
+  dataset without `file_in_collection`.
+- **DRS is file-level and uneven**: 4DN, LINCS, CRDC (KF) and `dsapi.glygen.org` answer;
+  `glygen.ccrc.uga.edu` times out; SPARC's DRS returned 500. Treat DRS as a file
+  attribute, not a link target.
+- **Dead or retired hosts**: `lincsportal.ccs.miami.edu` (409 LINCS dataset pages),
+  `ftps.genboree.org` (exRNA files), `projectreporter.nih.gov` (SPARC grant links, unresolvable from onclappc02;
+  the project number is still parseable from the query string). IDG's `druggablegenome.net`
+  collection URLs 404.
+- **Bucket names and paths embed accessions** (KF `phs…`/`sd-…`, HMP `PRJNA…/SRS…`, GEO
+  `GSE…/GSM…`, SRA `SRR…`): another route to the repository edges in "Do next" #3.
+
+### GA4 match
+
+**No match possible yet: `raw.ga_properties` has 0 rows** (and `raw.ga_reports` 0). The
+GA flow reads `raw/manual-ga-properties.yaml`, which doesn't exist; only the `.example`
+does (placeholder `gtexportal.org`). When properties are listed, join
+`ga_properties.hostname` to the portal node below by normalized host (lowercase, drop
+`www.`). The hosts worth asking DCCs about, by dataset pages behind them:
+`portal.hubmapconsortium.org` (8.2k), `data.4dnucleome.org` (10.2k sets + 54k files),
+`data.sennetconsortium.org` (4.6k), `metabolomicsworkbench.org` (2.9k projects),
+`glygen.org` (989 arrays), `sparc.science` (388), `scge.mcw.edu` (119),
+`physionet.org` (b2ai voice), plus the 16 `dcc_url` homepages.
+
+### Proposed node and edge kinds
+
+| kind | src → dst | key | coverage | notes |
+|---|---|---|---|---|
+| node `portal` | — | `portal:<host>` (lowercase, no `www.`) | about 25: the 16 `dcc_url` hosts plus the dataset-page hosts above (`portal.hubmapconsortium.org`, `data.sennetconsortium.org`, `data.4dnucleome.org`, `physionet.org`, …) | props: `url_templates[]` (e.g. `/browse/dataset/{uuid}`), `role` (`homepage` / `dataset_pages` / `download`), `ga4_property_id` when known, `alive` (last probe status). Leave out DRS, S3/GCS and FTP hosts (file-level, several dead) |
+| edge `operated_by` | portal → resource (DCC) | host → DCC slug | about 25 | `dcc_url` gives 16 directly; the dataset-page hosts map by the DCC whose rows use them |
+| edge `landing_page` | dataset → portal | `props.url`: the page URL (DOI target or `persistent_id`); `props.via`: `doi` / `persistent_id` | about 27k: 4DN 10,232, HuBMAP 8,155, SenNet 4,618, MW 2,890, GlyGen 989, SPARC 388, SCGE 119, b2ai_voice 1 (LINCS 409 point at a dead host: keep with `alive=false` or skip) | lets page-level GA reports (`pagePath`) join a dataset, e.g. HuBMAP `/browse/dataset/<uuid>`, SPARC `/datasets/<n>`. Host-only edges need no HTTP; storing the resolved URL for DOI datasets needs about 13k polite redirect lookups (or DataCite `url` metadata in bulk) |
+
+Probe for the tables above (run against the dev DB):
+
+```sql
+-- one row per (column, DCC, scheme, host, first two path segments with IDs masked)
+with v as (
+  select 'file.access_url' col, dcc_id, access_url u from c2m2.file where access_url is not null
+  union all select 'collection.persistent_id', dcc_id, persistent_id from c2m2.collection where persistent_id is not null
+  -- … the same for file/project/biosample/subject persistent_id, dcc.dcc_url,
+  --     file.dbgap_study_id, and file/collection local_id where local_id ~ '://'
+)
+select col, split_part(dcc_id, ':', 2) dcc,
+       lower(substring(u from '^([a-zA-Z][a-zA-Z0-9+./-]*):')) scheme,
+       lower(substring(u from '^[a-zA-Z][a-zA-Z0-9+.-]*://([^/?#]+)')) host,
+       count(*), min(u)
+from v group by 1, 2, 3, 4 order by 1, 2, 5 desc;
+```
