@@ -225,6 +225,23 @@ slots:
     description: "Status of the request in dbGaP's list: approved (active) | closed | expired | rejected."
   dbgap_version:
     description: Study version whose approved-requesters list holds the request (e.g. phs000424.v11.p2).
+  # --- #116 portal-curated publication lists (uses)
+  consortium:
+    range: boolean
+    description: >-
+      True when the list marks the paper as the program's own (IMPC consortiumPaper,
+      LINCS centerPub), false when it marks it as outside; null when the list doesn't say
+      (CFDE Workbench, HuBMAP, Kids First).
+  komp_allele:
+    range: boolean
+    description: >-
+      IMPC list only: true when the paper used at least one KOMP-made allele (allele
+      symbol contains "(KOMP)"), the strict KOMP2 subset; null for other lists.
+  allele_projects:
+    multivalued: true
+    description: >-
+      IMPC list only: production projects of the alleles the paper used (KOMP, KOMP-CSD,
+      KOMP-Regeneron, EUCOMM, ...); null for other lists.
 
 classes:
   Node:
@@ -258,7 +275,7 @@ classes:
   # ---------------------------------------------------------------- nodes
   Paper:
     is_a: Node
-    description: A publication (CFDE awardee paper, a paper citing one, or a Europe PMC search hit).
+    description: A publication (CFDE awardee paper, a paper citing one, a Europe PMC search hit, or a paper on a program's curated publication list).
     exact_mappings: [biolink:Publication]
     id_prefixes: [pmid, epmc]
     annotations:
@@ -529,3 +546,23 @@ classes:
       dst: {range: Dataset}
       organization:
         description: Requester's institution as dbGaP publishes it (also an affiliated edge, via ROR or the heuristic).
+
+  # --- #116 portal-curated publication lists
+  Uses:
+    is_a: Edge
+    description: >-
+      A program's curated "publications using our data" list includes the paper
+      (primary_knowledge_source dcc_api:<program>: impc, lincs, cfde_workbench, hubmap,
+      kidsfirst). IMPC's reviewed papers go to resource:komp2 (all of them: loose;
+      komp_allele: strict). knowledge_assertion / manual_agent when the list gives a PMID or DOI;
+      Kids First lists titles only, so its rows are prediction / automated_agent with
+      method epmc_title_exact-v1. Evidence holds the list's own fields (IMPC alleles and
+      projects, LINCS activity flags, Workbench DCC/landmark/R03s, HuBMAP ids, the Kids
+      First post and matched title).
+    related_mappings: [cito:usesDataFrom]
+    slots: [consortium, komp_allele, allele_projects]
+    slot_usage:
+      src: {range: Paper}
+      dst: {range: Resource}
+      method:
+        description: "Null when the list gives the paper's PMID or DOI; epmc_title_exact-v1 for Kids First title matches."

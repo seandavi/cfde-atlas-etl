@@ -27,6 +27,9 @@ WITH src AS (
     SELECT paper_id, title, pub_year, FALSE,
            CASE pks WHEN 'dcc_api:sparc' THEN 'pennsieve' ELSE 'metabolomics_workbench' END, as_of
     FROM deposit_records
+    UNION ALL
+    -- portal-curated publication lists (#116)
+    SELECT paper_id, title, pub_year, FALSE, source, fetched_at FROM portal_uses
 )
 SELECT node_id,
        first(title ORDER BY title IS NULL, title) AS label,

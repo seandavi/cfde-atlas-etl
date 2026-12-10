@@ -21,11 +21,14 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import gzip
 import json
+import logging
 import os
 import re
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -35,6 +38,7 @@ import yaml
 
 from cfde_atlas_etl import staging
 
+logger = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parents[2]
 SQL_DIR = ROOT / "sql" / "graph_build"
 DEFAULT_OUT_DIR = "/data/davsean/data/cfde-graph"
@@ -114,17 +118,43 @@ def edge_id_sql(kind: str, key: list[str]) -> str:
 
 
 # {{staged:<source>}} in build SQL -> the folder of the source's latest staging run (#106).
-STAGED = re.compile(r"\{\{staged:([\w-]+)\}\}")
+# {{staged?:<source>}} is optional: with no completed run, it resolves to an empty run
+# whose <name>.ndjson.gz files are empty, so the source contributes no rows (#116: the
+# portal publication lists, so one dead API never breaks the build).
+STAGED = re.compile(r"\{\{staged(\??):([\w-]+)\}\}")
+EMPTY_RUN = Path(tempfile.gettempdir()) / "cfde-graph-empty-run"
+
+
+def _latest(source: str, optional: str) -> Path | None:
+    try:
+        return staging.latest(source)
+    except FileNotFoundError:
+        if optional:
+            logger.warning("graph build: no staged run of %s, its rows are skipped", source)
+            return None
+        raise
 
 
 def staged_runs(sql_dir: Path = SQL_DIR) -> dict[str, str]:
     """Staging sources the build SQL reads, each with the folder of its latest run."""
     sql = " ".join(p.read_text() for p in sorted(sql_dir.rglob("*.sql")))
-    return {s: str(staging.latest(s)) for s in sorted(set(STAGED.findall(sql)))}
+    found = {s: _latest(s, o) for o, s in set(STAGED.findall(sql))}
+    return {s: str(p or "skipped: no staged run") for s, p in sorted(found.items())}
 
 
 def _sql(path: Path) -> str:
-    return STAGED.sub(lambda m: str(staging.latest(m[1])), path.read_text())
+    def sub(m: re.Match[str]) -> str:
+        run = _latest(m[2], m[1])
+        if run:
+            return str(run)
+        # ponytail: only ndjson.gz files can be read from an empty run
+        EMPTY_RUN.mkdir(exist_ok=True)
+        for name in re.findall(re.escape(m[0]) + r"/([\w.-]+\.ndjson\.gz)", text):
+            gzip.open(EMPTY_RUN / name, "wt").close()
+        return str(EMPTY_RUN)
+
+    text = path.read_text()
+    return STAGED.sub(sub, text)
 
 
 def run_sql(
@@ -328,7 +358,8 @@ citing papers), `icite` / `icite_citing` (iCite records and citations), `epmc` (
 PMC records), `pubsearch` (Europe PMC search hits), `dataset_mentions` (dataset ids in
 Europe PMC full text), `c2m2` (DCC C2M2 submissions), `4dn` (4DN portal API), `dbgap_requesters` (dbGaP
 approved requesters), `metabolomics_workbench` (MW REST and mwTab), `pennsieve` (Pennsieve
-Discover). Postgres tables
+Discover), `<program>_publications` (portal-curated publication lists: impc, lincs,
+cfde_workbench, hubmap, kidsfirst). Postgres tables
 read: {", ".join(f"`{t}`" for t in m["source_tables"])}. Staged files read (latest run of
 each source, #106): {", ".join(f"`{k}` ({v})" for k, v in m.get("staged_runs", {}).items()) or "none"}.
 

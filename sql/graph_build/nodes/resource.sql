@@ -12,5 +12,9 @@ FROM (
     UNION ALL
     SELECT 'resource:' || slug, slug, ['repo_datasets'], repo_as_of()
     FROM '{{staged:repo_datasets}}/programs.parquet'
+    UNION ALL
+    -- programs named by portal-curated publication lists (#116)
+    SELECT 'resource:' || resource, resource, list(DISTINCT source), max(fetched_at)
+    FROM portal_uses GROUP BY resource
 )
 GROUP BY node_id

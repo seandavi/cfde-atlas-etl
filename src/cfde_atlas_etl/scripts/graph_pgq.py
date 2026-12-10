@@ -58,10 +58,14 @@ CREATE OR REPLACE TABLE same_as AS
 CREATE OR REPLACE TABLE requested_access AS
     SELECT edge_id, src, dst, approval_date, request_status, organization
     FROM '{d}/edges/requested_access.parquet';
+-- One row per list: lists disagree on consortium (null when a list doesn't say).
+CREATE OR REPLACE TABLE uses AS
+    SELECT DISTINCT src, dst, primary_knowledge_source, consortium, komp_allele
+    FROM '{d}/edges/uses.parquet';
 -- Every edge row with its provenance (not deduped), for route comparisons.
 CREATE OR REPLACE TABLE edge_routes AS
     SELECT regexp_extract(filename, '([^/]+)\.parquet$', 1) AS kind, edge_id, src, dst,
-           primary_knowledge_source, knowledge_level, agent_type, method
+           primary_knowledge_source, knowledge_level, agent_type, method, relation
     FROM read_parquet('{d}/edges/*.parquet', filename = true, union_by_name = true);
 """
 
@@ -88,7 +92,9 @@ EDGE TABLES (
     hosted_by  SOURCE KEY (src) REFERENCES dataset (node_id)
                DESTINATION KEY (dst) REFERENCES resource (node_id),
     dataset_funded_by SOURCE KEY (src) REFERENCES dataset (node_id)
-               DESTINATION KEY (dst) REFERENCES grant_ (node_id)
+               DESTINATION KEY (dst) REFERENCES grant_ (node_id),
+    uses       SOURCE KEY (src) REFERENCES paper (node_id)
+               DESTINATION KEY (dst) REFERENCES resource (node_id)
 );
 """
 
