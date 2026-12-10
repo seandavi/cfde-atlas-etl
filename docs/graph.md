@@ -135,8 +135,8 @@ transaction (spec descriptions become column comments) and recreates the
 | grant | `grant:<core project number>` | `raw.reporter_projects` (CFDE), `raw.reporter_citing_projects`, grant ids on Europe PMC records, C2M2 projects, the 4DN API | `cfde`, `activity_code`, `agency_code`, `organization`, `org_country`, `fiscal_year`, `cfde_data_producer` |
 | dataset | `dataset:<identifier>` (`doi:…`, `mw:ST…`, `lincs:LDG-…`, `exrna:…`, `4dn:…`, `gtex:…`, `geo:GSE…`, `dbgap:phs…`, `bioproject:PRJ…`, `sra:SRP…`) | `raw.dataset_mentions`, every dataset-grade C2M2 collection (not GlyGen, IDG, Kids First, HMP), the 4DN API's sets, experiments and GEO/SRA/ENCODE records, CFDE programs' [repository datasets](#repository-datasets-114) | `identifier`, `resource`, `in_c2m2`, `c2m2_dcc_id` |
 | resource | `resource:<slug>` | `raw.dataset_mentions`; repositories (`dbgap`, `geo`, `bioproject`, `sra`) and CFDE programs (C2M2 DCC slug: `gtex`, `kidsfirst`, …) from repository datasets | — |
-| person | `person:orcid:<ORCID>` when the author record has one, else `person:name:<last name> <first initial>` | authors (iCite, Europe PMC), RePORTER PIs | `orcid`, `method` (orcid \| name) |
-| org | `org:ror:<id>` when ROR chose a match, else `org:<lower-cased name>` | author affiliations, RePORTER organizations, `raw.ror_affiliation_match` | `ror_id`, `country` |
+| person | `person:orcid:<ORCID>` when the author record has one, else `person:name:<last name> <first initial>` | authors (iCite, Europe PMC), RePORTER PIs, dbGaP requesters (name-keyed) | `orcid`, `method` (orcid \| name) |
+| org | `org:ror:<id>` when ROR chose a match, else `org:<lower-cased name>` | author affiliations, RePORTER organizations, dbGaP requester institutions, `raw.ror_affiliation_match` (else the dbGaP run's own ROR matches) | `ror_id`, `country` |
 
 ## Edges
 
@@ -145,7 +145,7 @@ transaction (spec descriptions become column comments) and recreates the
 | cites | citing paper → CFDE awardee paper | — |
 | funded_by | paper → grant | — (`primary_knowledge_source` `nih:reporter` \| `epmc`) |
 | authored | person → paper | `position`, `n_authors`, `is_last` |
-| affiliated | person → org | `paper`, `country` (one edge per paper) |
+| affiliated | person → org | `paper`, `country` (one edge per paper; `ncbi:dbgap` rows: the requester's institution, `paper` null) |
 | pi_of | person → grant | `nih_profile_id` |
 | held_by | grant → org | `country` |
 | mentions | paper → dataset | `relation` (deposit \| reuse \| mixed \| reference \| unclear), `sections`; also 4DN's own links (`dcc_api:4dn`: `produced_in_pub` = deposit, other `publications_of_set` = reuse) |
@@ -156,6 +156,7 @@ transaction (spec descriptions become column comments) and recreates the
 | attributed_to | dataset → resource (program) | repository dataset → CFDE program, one row per seed route (`method`) |
 | created | person → dataset | HuBMAP / SenNet contributors, DataCite creators, exRNA PIs ([DCC deposit records](#dcc-deposit-records-118)) |
 | derived_from | dataset → dataset | HuBMAP / SenNet processing provenance (`evidence.creation_action`) |
+| requested_access | person → dataset (dbGaP study) | `project_title`, `approval_date`, `request_status`, `organization`, `dbgap_version`; one row per published request ([dbGaP requesters](#dbgap-approved-requesters-115)) |
 
 ## Repository datasets (#114)
 
@@ -238,6 +239,46 @@ portal (but 2). The gap is datasets published after the snapshot (HuBMAP 471 sin
 2026-10-10; SenNet 2,553, all of 2026), HuBMAP's 222 retracted datasets (DOIs stay
 registered), 96 HuBMAP Central / Lab Process datasets that have DOIs, and a few
 collections (HuBMAP 2, SenNet 3).
+## dbGaP approved requesters (#115)
+
+dbGaP publishes, per study, the public list of approved data access requests (study page
+→ "Download list of all approved requesters"): requester ("Last, First"), institution,
+project title, approval date, status (`approved` = active, `closed`, `expired`,
+`rejected`) and the public and technical research use statements. They count
+investigators using controlled-access CFDE data without needing a paper (#82).
+
+- **Stage** (`flows.dbgap_requesters`, in `load_all` before the graph build): every
+  dbGaP study among the [repository datasets](#repository-datasets-114) (62 studies;
+  the latest version from `study.cgi`, then `GetAuthorizedRequestDownload.cgi`, ~2
+  requests/s), written as published to `<DATA_DIR>/raw/dbgap_requesters/<date>/`
+  (`studies`, `requests`, `ror_matches`). Four Kids First files carry junk before the
+  header; `phs002577` answers `study_not_found` (`header_offset` −1 in `studies`).
+  Distinct affiliations are matched against ROR after spelling out NIH abbreviations
+  (`MED`, `CTR`, `UNIV`, … ROR reads `MED` as an acronym) and decoding HTML entities;
+  the previous run's matches are reused when the query string is unchanged.
+- **requested_access** person → `dataset:dbgap:phs…`, one row per request
+  (`ncbi:dbgap`, knowledge_assertion, manual_agent: a DAC approved it); `evidence` has
+  the requester as published and both research use statements.
+- **Requesters** are name-keyed `person:name:<last> <first initial>` nodes, like iCite
+  authors, so loose identity goes through `same_as`: the requester's institution is an
+  **affiliated** edge (`ncbi:dbgap`, `paper` null, ROR or, unmatched, the whole
+  lower-cased string), which feeds `institution_overlap-v1` (name + institution).
+- `sql/graph/06_dbgap_requests.sql` (requests, requesters, institutions per program
+  and year), `07_dbgap_institutions.sql` (top institutions), and
+  `08_dbgap_requester_authors.sql` (requesters who author a paper mentioning the same
+  study, strict / strict + same org / loose identity) via `scripts.graph_pgq`.
+
+Build 2026-12-10: 4,779 requests (GTEx 3,039, Kids First 1,441, HMP 137, exRNA 120,
+HuBMAP 42; 1,942 approved, 2,366 closed, 305 expired, 166 rejected) from 2,564 name-keyed
+requesters, +889 person nodes, +379 org nodes, +2,873 `affiliated` rows (2,051 ROR, 822
+heuristic). `same_as` gains 244 `orcid_author_record` rows (requester name keys that had
+no node before) and 84 `institution_overlap-v1` rows. Requesters who author a paper
+mentioning the same study: 250 of 2,564 strict (9.8%), 117 strict with the same
+institution, 409 loose (16.0%); GTEx 245 / 394 of 2,232.
+
+Limits: ROR's matcher still makes confident mistakes on company names (`MODERNA
+THERAPEUTICS, INC.` → NA Vaccine Institute); the name key collides for common names, so
+use `strict_org` or the ORCID route for counts that matter.
 
 ## Size (2026-12-08)
 

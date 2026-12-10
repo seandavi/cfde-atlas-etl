@@ -1,5 +1,5 @@
 -- ORCID-keyed people (author records with an ORCID) and name-keyed people (the rest,
--- and RePORTER PIs). label: the name key, the most frequent one for an ORCID.
+-- RePORTER PIs and dbGaP requesters). label: the name key, the most frequent one for an ORCID.
 WITH p AS (
     SELECT person, name_key, orcid, source, fetched_at FROM authorship
     UNION ALL
@@ -10,6 +10,9 @@ WITH p AS (
     UNION ALL
     -- DCC deposit records (#118): portal contributors, DataCite creators, exRNA PIs
     SELECT person, name_key, orcid, source, fetched_at FROM dcc_creator
+    UNION ALL
+    -- dbGaP approved requesters (#115), name-keyed
+    SELECT person, person, NULL, 'dbgap_requesters', as_of FROM dbgap_requests
 )
 SELECT person AS node_id,
        substr(mode(name_key ORDER BY name_key), length('person:name:') + 1) AS label,

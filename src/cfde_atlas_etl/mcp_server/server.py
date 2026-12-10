@@ -240,6 +240,7 @@ EdgeKind = Literal[
     "attributed_to",
     "created",
     "derived_from",
+    "requested_access",
 ]
 
 
