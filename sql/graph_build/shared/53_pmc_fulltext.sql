@@ -42,12 +42,15 @@ CREATE OR REPLACE MACRO pmc_dataset_edges() AS TABLE
     GROUP BY paper_id, dst;
 
 -- Program names: only the mentions the stage judged to name the program (an unambiguous name,
--- or an ambiguous acronym with context or the full name in the same paper).
+-- or an ambiguous acronym with context or the full name in the same paper), plus DCC portal ids
+-- that identify one program. `kinds` says which anchor kinds back the edge (#152): name | url |
+-- umbrella_alias (IMPC for KOMP2, the Connectivity Map for LINCS) | accession.
 CREATE OR REPLACE MACRO pmc_program_edges() AS TABLE
     SELECT p.paper_id AS src, 'resource:' || x.program AS dst, min(p.pmcid) AS pmcid,
            min(p.license) AS license,
            list_sort(list_distinct(list(x.section_type))) AS sections,
            list_sort(list_distinct(list(x.name))) AS names,
+           list_sort(list_distinct(list(x.kind))) AS kinds,
            count(*) AS n_mentions,
            list(pmc_anchor(x, p.text_ok) ORDER BY x.passage_index, x.start_offset)[1:10] AS anchors
     FROM '{{staged:pmc_fulltext_mentions}}/program_mentions.parquet' x

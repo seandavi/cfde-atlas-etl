@@ -461,6 +461,20 @@ identifiers and program names Europe PMC does not annotate (portal ids: Metabolo
   other meaning (`other_meaning`: osteonectin, GROMACS LINCS, ERCC spike-ins, comet assay,
   Glygen Corp tips, ...). Rejected rows stay in the staged file (`no_context`,
   `other_meaning`).
+- **Anchor kinds** (#152): every program mention has a `kind`. `name` and `url` are the
+  program's own names and web addresses. `umbrella_alias` is a broader resource the program
+  is part of: IMPC / International Mouse Phenotyping Consortium / mousephenotype.org for
+  KOMP2, and the Connectivity Map / CMap / CLUE for LINCS (kept only with L1000 / clue.io /
+  LINCS context, since the 2006 Connectivity Map predates LINCS). An umbrella name never
+  counts as the program's full name. `accession` is a DCC portal id that identifies one
+  program (MW study/project, 4DN, LINCS LDG, exRNA, HuBMAP, SenNet ids and DOI prefixes);
+  Metabolomics Workbench ST/PR ids count only when they are real MW ids (the
+  `metabolomics_workbench` staged record), because the pattern also matches DoD grant numbers
+  and catalog numbers. Pennsieve DOIs are left out (Pennsieve hosts more than SPARC).
+  `mentions_resource` evidence carries the edge's `kinds`. Precision (2026-12-14, 20 random
+  judged-in papers per kind, agent read): IMPC full name and URL 20/20; bare IMPC 14/20 before
+  it became ambiguous (invasive micropapillary carcinoma), 19/20 after; Connectivity Map
+  family 20/20; accessions 6/20 before the MW id check, 20/20 after.
 - **Graph**: `mentions` paper → dataset (`cdsci:pmc_fulltext`, `prediction` /
   `text_mining_agent`, method `regex-v1`, no relation label) for datasets that are already
   nodes, and the new kind `mentions_resource` paper → `resource:<program>` for program names.
@@ -492,6 +506,15 @@ table, no context) for names outside the CFDE slice: ENCODE 50/50; bare MIMIC 27
 them only in full forms (MIMIC-II/III/IV, MIMIC-CXR, Medical Information Mart for Intensive
 Care; Therapeutically Applicable Research to Generate Effective Treatments, TARGET
 program/initiative/data): MIMIC 50/50, TARGET 49/50 (one rice "TARGET data" assay).
+
+`sql/graph/10_program_use.sql` (#152): papers that use a program's data by funding group (CFDE
+R03, other CFDE awardee, independent) and how many combine programs. A paper uses program X
+when the classifier labels the (paper, X) pair reuse/mixed, or labels reuse/mixed a dataset pair
+whose dataset is X's (`hosted_by` or `attributed_to`; attribution yes where asked). Only program
+resources count; components count as their program. Scratch build 2026-12-14: R03 52 papers
+using, 12 combining (23.1%); other CFDE awardees 39, 13 (33.3%); independent 36,843, 620
+(1.7%; top pair GTEx + LINCS). Without umbrella aliases: R03 49 / 12, independent 36,268 / 462
+(1.3%). Coverage, not labels, limits the awardee groups: most awardee papers have no anchor yet.
 
 `sql/graph/09_fulltext_routes.sql`: papers mentioning a resource's datasets (hosted_by, or
 attributed_to for repository datasets), per route: the full-text scan, Europe PMC annotations

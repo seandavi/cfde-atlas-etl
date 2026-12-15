@@ -32,6 +32,10 @@ def staged(tmp_path: Path) -> duckdb.DuckDBPyConnection:
     repo_run.mkdir()
     con = duckdb.connect()
     con.execute(f"COPY (SELECT 'GSE1' accession) TO '{repo_run}/datasets.parquet' (FORMAT parquet)")
+    mw_run = tmp_path / "mw"
+    mw_run.mkdir()
+    (mw_run / "studies.ndjson").write_text('{"study_id": "ST000001", "project_id": "PR000001"}\n')
+    con.execute(f"COPY (SELECT * FROM '{mw_run}/studies.ndjson') TO '{mw_run}/studies.ndjson.gz'")
     con.execute("ATTACH ':memory:' AS lake; CREATE SCHEMA lake.pmc; CREATE SCHEMA lake.icite")
     acc = [
         ("PMC1", "geo_series", "GSE1"),  # a repo dataset: kept
@@ -39,6 +43,8 @@ def staged(tmp_path: Path) -> duckdb.DuckDBPyConnection:
         ("PMC2", "mw_study", "ST000001"),  # DCC portal id: kept
         ("PMC2", "hubmap_dataset", "HBM123.ABCD.456"),
         ("PMC2", "geo_sample", "GSM1"),  # not a dataset family: dropped
+        ("PMC9", "4dn_accession", "4DNES1234567"),  # portal id: also a 4DN program anchor
+        ("PMC15", "mw_project", "PR150881"),  # a DoD grant number, not an MW project
     ]
     con.execute(
         "CREATE TABLE acc AS SELECT * FROM (VALUES "
@@ -57,6 +63,20 @@ def staged(tmp_path: Path) -> duckdb.DuckDBPyConnection:
         _row("PMC7", "Human Microbiome Project", "From the Human Microbiome Project.", 6),
         _row("PMC8", "GTEx", "GTEx v8.", 7),
         _row("PMC8", "KEGG", "KEGG pathways.", 8),  # not a CFDE program name
+        _row("PMC10", "IMPC", "Phenotypes were taken from the IMPC portal.", 9),
+        _row(
+            "PMC11",
+            "Connectivity Map",
+            "We queried the Connectivity Map with L1000 signatures.",
+            10,
+        ),
+        _row(
+            "PMC12", "Connectivity Map", "Drugs were ranked with the Connectivity Map (2006).", 11
+        ),
+        _row("PMC13", "KOMP", "KOMP mice were bred.", 12),
+        _row("PMC13", "IMPC", "IMPC data.", 13),  # an umbrella name is not the program's full name
+        _row("PMC14", "mousephenotype.org", "See mousephenotype.org.", 14),
+        _row("PMC16", "IMPC", "Invasive micropapillary carcinoma (IMPC) of the breast.", 15),
     ]
     con.execute(
         "CREATE TABLE nm AS SELECT * EXCLUDE (exact), exact, exact AS name FROM (VALUES "
@@ -69,7 +89,7 @@ def staged(tmp_path: Path) -> duckdb.DuckDBPyConnection:
         ") t(pmcid, pmid, doi, title, license, snapshot_version)"
     )
     con.execute("CREATE TABLE lake.icite.metadata AS SELECT 11 pmid, 2024 AS year")
-    stage["build_pmc_mentions"](con, "acc", "nm", repo_run)
+    stage["build_pmc_mentions"](con, "acc", "nm", repo_run, mw_run)
     return con
 
 
@@ -79,8 +99,10 @@ def test_stage_keeps_the_cfde_slice(staged: duckdb.DuckDBPyConnection) -> None:
     ).fetchall()
     assert got == [
         ("PMC1", "geo:GSE1", None),
+        ("PMC15", "mw:PR150881", None),  # portal families stay whole here; the build keeps nodes
         ("PMC2", "doi:10.35079/hbm123.abcd.456", "hubmap:HBM123.ABCD.456"),
         ("PMC2", "mw:ST000001", None),
+        ("PMC9", "4dn:4DNES1234567", None),
     ]
     judged = dict(
         staged.sql("SELECT pmcid || ':' || name, judgment FROM program_mentions").fetchall()
@@ -93,7 +115,26 @@ def test_stage_keeps_the_cfde_slice(staged: duckdb.DuckDBPyConnection) -> None:
         "PMC7:HMP": "full_name_in_paper",
         "PMC7:Human Microbiome Project": "unambiguous",
         "PMC8:GTEx": "unambiguous",
+        "PMC2:HBM123.ABCD.456": "unambiguous",
+        "PMC2:ST000001": "unambiguous",
+        "PMC9:4DNES1234567": "unambiguous",
+        "PMC10:IMPC": "context",
+        "PMC11:Connectivity Map": "context",
+        "PMC12:Connectivity Map": "no_context",
+        "PMC13:KOMP": "context",
+        "PMC13:IMPC": "no_context",
+        "PMC16:IMPC": "other_meaning",
+        "PMC14:mousephenotype.org": "unambiguous",
     }
+    kinds = dict(staged.sql("SELECT pmcid || ':' || name, kind FROM program_mentions").fetchall())
+    assert kinds["PMC8:GTEx"] == "name"
+    assert kinds["PMC9:4DNES1234567"] == "accession"
+    assert kinds["PMC10:IMPC"] == "umbrella_alias"
+    assert kinds["PMC11:Connectivity Map"] == "umbrella_alias"
+    assert kinds["PMC14:mousephenotype.org"] == "umbrella_alias"
+    assert staged.sql("SELECT program FROM program_mentions WHERE pmcid = 'PMC9'").fetchall() == [
+        ("4dn",)
+    ]
     papers = staged.sql(
         "SELECT pmcid, pmid, year, license FROM papers WHERE pmcid IN ('PMC1', 'PMC2') ORDER BY 1, 2"
     ).fetchall()
@@ -127,12 +168,21 @@ def test_build_gates_text_by_license_and_keeps_known_datasets(
         ("epmc:PMC:PMC2", "dataset:mw:ST000001", 1, None, "q"),
     ]
     programs = con.sql(
-        "SELECT dst, list_sort(names) FROM pmc_program_edges() ORDER BY 1, 2"
+        "SELECT pmcid, dst, list_sort(names), kinds FROM pmc_program_edges() ORDER BY 1, 2"
     ).fetchall()
-    # PMC3 (osteonectin) and PMC6 (no context) give no edge
+    # PMC3 (osteonectin), PMC6 (no context), PMC12 (the 2006 Connectivity Map), PMC15 (a DoD
+    # grant number shaped like an MW project) and PMC16 (micropapillary carcinoma) give no edge;
+    # portal ids are program anchors too (PMC2, PMC9)
     assert programs == [
-        ("resource:gtex", ["GTEx"]),
-        ("resource:hmp", ["HMP"]),
-        ("resource:hmp", ["HMP", "Human Microbiome Project"]),
-        ("resource:sparc", ["SPARC"]),
+        ("PMC10", "resource:komp2", ["IMPC"], ["umbrella_alias"]),
+        ("PMC11", "resource:lincs", ["Connectivity Map"], ["umbrella_alias"]),
+        ("PMC13", "resource:komp2", ["KOMP"], ["name"]),
+        ("PMC14", "resource:komp2", ["mousephenotype.org"], ["umbrella_alias"]),
+        ("PMC2", "resource:hubmap", ["HBM123.ABCD.456"], ["accession"]),
+        ("PMC2", "resource:metabolomics", ["ST000001"], ["accession"]),
+        ("PMC4", "resource:sparc", ["SPARC"], ["name"]),
+        ("PMC5", "resource:hmp", ["HMP"], ["name"]),
+        ("PMC7", "resource:hmp", ["HMP", "Human Microbiome Project"], ["name"]),
+        ("PMC8", "resource:gtex", ["GTEx"], ["name"]),
+        ("PMC9", "resource:4dn", ["4DNES1234567"], ["accession"]),
     ]
