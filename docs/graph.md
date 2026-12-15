@@ -507,14 +507,27 @@ them only in full forms (MIMIC-II/III/IV, MIMIC-CXR, Medical Information Mart fo
 Care; Therapeutically Applicable Research to Generate Effective Treatments, TARGET
 program/initiative/data): MIMIC 50/50, TARGET 49/50 (one rice "TARGET data" assay).
 
-`sql/graph/10_program_use.sql` (#152): papers that use a program's data by funding group (CFDE
-R03, other CFDE awardee, independent) and how many combine programs. A paper uses program X
-when the classifier labels the (paper, X) pair reuse/mixed, or labels reuse/mixed a dataset pair
-whose dataset is X's (`hosted_by` or `attributed_to`; attribution yes where asked). Only program
-resources count; components count as their program. Scratch build 2026-12-14: R03 52 papers
-using, 12 combining (23.1%); other CFDE awardees 39, 13 (33.3%); independent 36,843, 620
-(1.7%; top pair GTEx + LINCS). Without umbrella aliases: R03 49 / 12, independent 36,268 / 462
-(1.3%). Coverage, not labels, limits the awardee groups: most awardee papers have no anchor yet.
+`sql/graph/10_program_use.sql` (#152): by funding group (CFDE R03, other CFDE awardee,
+independent), papers that **reuse** a program's data, how many reuse two or more programs, and
+papers that **deposit** data into a program's resources. Reuse and deposit are separate
+outcomes: a lab putting its own data into Metabolomics Workbench contributes to the program but
+doesn't reuse Common Fund data. A (paper, program) pair is reuse when the classifier labels the
+program pair reuse/mixed, or a dataset pair whose dataset is the program's (`hosted_by` or
+`attributed_to`; attribution yes where asked); deposit the same way with relation deposit, plus
+asserted deposit links. Only program resources count; components count as their program.
+
+Scratch build 2026-12-14 (reusing / reusing 2+ / depositing / deposit only):
+
+| group | reusing | reusing 2+ | depositing | deposit only |
+|---|---|---|---|---|
+| R03 | 52 | 12 (23.1%) | 7 | 6 |
+| other CFDE awardee | 39 | 13 (33.3%) | 93 | 89 |
+| independent | 36,843 | 620 (1.7%) | 3,050 | 2,865 |
+
+Without umbrella aliases, reuse is R03 49 / 12 and independent 36,268 / 462 (1.3%). Most
+"other CFDE awardee" papers deposit rather than reuse: about 140 of them are linked to one
+award (the Biomedical Data Commons Workbench OT2), mostly labs that deposited into Metabolomics
+Workbench. Compare R03 with independent work for a like-for-like reuse comparison.
 
 `sql/graph/09_fulltext_routes.sql`: papers mentioning a resource's datasets (hosted_by, or
 attributed_to for repository datasets), per route: the full-text scan, Europe PMC annotations
