@@ -53,8 +53,10 @@ anchors and text of the lake models; the text is internal, the graph build gates
                     portal id / DOI (MW ST/PR, 4DN, LINCS LDG, exRNA EXR, HuBMAP HBM, SenNet SNT,
                     10.35079 / 10.60586 / 10.26275 / 10.21228); `identifier` in dataset node form
                     (`alt_identifier`: HuBMAP / SenNet portal-id form)
-  program_mentions  names of CFDE programs (PMC_PROGRAMS) with `judgment`: unambiguous | context |
-                    full_name_in_paper (kept) or other_meaning | no_context (rejected, kept on file)
+  program_mentions  names of CFDE programs (PMC_PROGRAMS) and DCC portal ids
+                    (ACCESSION_PROGRAMS) with `judgment`: unambiguous | context |
+                    full_name_in_paper (kept) or other_meaning | no_context (rejected, kept on file),
+                    and `kind`: name | url | umbrella_alias | accession (#152)
   papers            pmcid, pmid, doi, title, year, license of every paper with a row above
 
 The manifest records the lake snapshot, the pmc release and the mention tables' last builds.
@@ -368,6 +370,9 @@ PORTAL_IDENTIFIER = """case accession_type
 # (program_users/programs.yaml text_not where it has one). An ambiguous mention is kept when its sentence has context or the
 # paper also has one of the program's unambiguous names, and never when the sentence has the
 # other meaning. Patterns are RE2, case-insensitive unless they start with (?-i).
+# `umbrella`: names of a broader resource the program is part of (IMPC for KOMP2, the Connectivity
+# Map for LINCS); kind umbrella_alias, never a "full name" for full_name_in_paper, and with
+# `umbrella_context` they are judged like ambiguous names against that pattern (#152).
 PMC_PROGRAMS: dict[str, dict] = {
     "gtex": {
         "names": [
@@ -412,8 +417,14 @@ PMC_PROGRAMS: dict[str, dict] = {
             "SigCom LINCS",
             "LINCS Data Portal",
             "lincsproject.org",
+            "Connectivity Map",
+            "CMap",
+            "CLUE",
         ],
         "ambiguous": ["LINCS"],
+        # The 2006 Connectivity Map (Affymetrix) predates LINCS; only the L1000 / clue.io era is.
+        "umbrella": ["Connectivity Map", "CMap", "CLUE"],
+        "umbrella_context": r"L1000|clue\.io|LINCS|Library of Integrated|iLINCS|SigCom|Touchstone",
         "context": r"L1000|Library of Integrated|iLINCS|SigCom|clue\.io|connectivity map|CMap"
         r"|perturb|signature|knockdown|compound|drug|transcriptom|gene expression"
         r"|cell line|Common Fund|consortium|program|database|portal|dataset",
@@ -523,8 +534,17 @@ PMC_PROGRAMS: dict[str, dict] = {
             "Knockout Mouse Project",
             "Knockout Mouse Phenotyping",
             "KOMP Repository",
+            "IMPC",
+            "International Mouse Phenotyping Consortium",
+            "mousephenotype.org",
         ],
-        "ambiguous": ["KOMP"],
+        # Bare IMPC is also invasive micropapillary carcinoma and assorted variables (6 of 20
+        # sampled umbrella hits, #152); the full name and mousephenotype.org are not.
+        "ambiguous": ["KOMP", "IMPC"],
+        "not": r"micropapillary|carcinoma|invasive|qubit|quantum",
+        # KOMP2 is the Common Fund's part of the IMPC; the classifier's attribution question and
+        # kind = umbrella_alias let figures be reported with and without it.
+        "umbrella": ["IMPC", "International Mouse Phenotyping Consortium", "mousephenotype.org"],
         "context": r"knock-?out|mouse|mice|murine|allele|phenotyp|IMPC|JAX|Jackson|MMRRC"
         r"|\btm1|embryonic stem|ES cell|repository|UC Davis",
     },
@@ -541,6 +561,28 @@ PMC_PROGRAMS: dict[str, dict] = {
 # ponytail: NPH (#130) has no entry: "NPH" is mostly normal pressure hydrocephalus / NPH insulin and
 # "Nutrition for Precision Health" isn't in the lake dictionary yet. UDN is not a CFDE partner.
 assert set(PMC_PROGRAMS) <= load_registry().resource_ids(), "PMC_PROGRAMS ids must be registry ids"
+# DCC portal id families of lake.pmc.accession_mention that identify exactly one program: each
+# occurrence is also a program anchor (kind accession, judgment unambiguous), so a paper that
+# cites a portal id without naming the program still reaches program-level use (#152).
+# Pennsieve DOIs (10.26275) are left out: Pennsieve hosts more than SPARC. Metabolomics Workbench
+# ST/PR ids also match DoD grant numbers, catalog numbers and sequence types (14 of 20 sampled
+# accession anchors, #152), so they count only when the id is a real MW study or project
+# (the metabolomics_workbench staged record); the other families' patterns are distinctive.
+ACCESSION_PROGRAMS = {
+    "mw_study": "metabolomics",
+    "mw_project": "metabolomics",
+    "doi_prefix_mw": "metabolomics",
+    "4dn_accession": "4dn",
+    "lincs_dataset": "lincs",
+    "exrna_accession": "exrna",
+    "hubmap_dataset": "hubmap",
+    "doi_prefix_hubmap": "hubmap",
+    "sennet_dataset": "sennet",
+    "doi_prefix_sennet": "sennet",
+}
+assert set(ACCESSION_PROGRAMS.values()) <= set(PMC_PROGRAMS)
+# A dictionary name that is a web address (kind url, not name).
+URL_RE = r"^[a-z0-9-]+(\.[a-z0-9-]+)+$"
 DATASET_COLUMNS = """pmcid, passage_sha, passage_index, section_type, start_offset, end_offset,
     exact, prefix, suffix, sentence, quote_sha"""
 
@@ -560,8 +602,13 @@ def mention_tables(con) -> tuple[str, str, dict]:
     return "lake.pmc.accession_mention", "lake.pmc.name_mention", {"mention_builds": builds}
 
 
-def build_pmc_mentions(con, accession_table: str, name_table: str, repo_run: Path) -> None:
-    """Temp tables dataset_mentions, program_mentions, papers (pmc_fulltext_mentions)."""
+def build_pmc_mentions(
+    con, accession_table: str, name_table: str, repo_run: Path, mw_run: Path | None = None
+) -> None:
+    """Temp tables dataset_mentions, program_mentions, papers (pmc_fulltext_mentions).
+
+    `mw_run`: a metabolomics_workbench staging run; without it, MW ST/PR ids give no program
+    anchor (they can't be told from look-alike ids)."""
     repo_case = " ".join(f"when '{t}' then '{ns}:' || accession" for t, ns in REPO_FAMILIES.items())
     con.sql(f"""create temp table dataset_mentions as
       with a as (
@@ -576,30 +623,44 @@ def build_pmc_mentions(con, accession_table: str, name_table: str, repo_run: Pat
       where a.identifier is not null
         and (a.accession_type not in {tuple(REPO_FAMILIES)}
              or a.accession in (select accession from '{repo_run}/datasets.parquet'))""")
-    rows = [
-        (
-            slug,
-            name,
-            str(name in p.get("ambiguous", [])).lower(),
-            p.get("context") or "",
-            p.get("not") or "",
-        )
-        for slug, p in PMC_PROGRAMS.items()
-        for name in p["names"]
-    ]
+    rows = []
+    for slug, p in PMC_PROGRAMS.items():
+        for name in p["names"]:
+            umbrella = name in p.get("umbrella", [])
+            strict = umbrella and bool(p.get("umbrella_context"))
+            rows.append(
+                (
+                    slug,
+                    name,
+                    str(name in p.get("ambiguous", []) or strict).lower(),
+                    str(umbrella).lower(),
+                    (p["umbrella_context"] if strict else p.get("context")) or "",
+                    p.get("not") or "",
+                )
+            )
     con.sql(
         "create temp table pmc_names as select program, name, ambiguous::boolean ambiguous, "
-        "nullif(context, '') context, nullif(not_re, '') not_re from "
-        + values(rows, "program, name, ambiguous, context, not_re")
+        "umbrella::boolean umbrella, nullif(context, '') context, nullif(not_re, '') not_re, "
+        f"case when umbrella::boolean then 'umbrella_alias' when regexp_matches(name, '{URL_RE}') "
+        "then 'url' else 'name' end kind from "
+        + values(rows, "program, name, ambiguous, umbrella, context, not_re")
+    )
+    acc_programs = values(list(ACCESSION_PROGRAMS.items()), "accession_type, program")
+    mw_ids = (
+        f"select study_id id from read_json('{mw_run}/studies.ndjson.gz') "
+        f"union select project_id from read_json('{mw_run}/studies.ndjson.gz')"
+        if mw_run
+        else "select null::varchar id where false"
     )
     # Context and other-meaning patterns are per program: a handful of distinct regexes, so the
     # per-row compile of a column pattern is cheap here (a few thousand candidate rows).
     con.sql(f"""create temp table program_mentions as
       with m as (
-        select n.program, n.ambiguous, n.context, n.not_re, m.name, {DATASET_COLUMNS}
+        select n.program, n.ambiguous, n.umbrella, n.context, n.not_re, n.kind, m.name,
+               {DATASET_COLUMNS}
         from {name_table} m join pmc_names n using (name)),
-      full_name as (select distinct program, pmcid from m where not ambiguous)
-      select program, name, ambiguous,
+      full_name as (select distinct program, pmcid from m where not ambiguous and not umbrella)
+      select program, name, ambiguous, kind,
              case when not ambiguous then 'unambiguous'
                   when not_re is not null and regexp_matches(sentence, '(?i)' || not_re) then 'other_meaning'
                   -- the name itself is not context (Pharos and TCRD are IDG context words)
@@ -608,7 +669,13 @@ def build_pmc_mentions(con, accession_table: str, name_table: str, repo_run: Pat
                   when f.pmcid is not null then 'full_name_in_paper'
                   else 'no_context' end judgment,
              {DATASET_COLUMNS}
-      from m left join full_name f using (program, pmcid)""")
+      from m left join full_name f using (program, pmcid)
+      union all by name
+      select p.program, a.accession AS name, false AS ambiguous, 'accession' AS kind,
+             'unambiguous' AS judgment, {DATASET_COLUMNS}
+      from {accession_table} a join (select * from {acc_programs}) p using (accession_type)
+      where a.accession_type not in ('mw_study', 'mw_project')
+         or a.accession in ({mw_ids})""")
     con.sql("""create temp table papers as
       with p as (select distinct pmcid from dataset_mentions
                  union select distinct pmcid from program_mentions),
@@ -663,11 +730,14 @@ def stage_repo_datasets() -> Path:
 def stage_pmc_mentions() -> Path:
     from cdsci.lake import lake_connect
 
-    con = lake_connect(read_only=True)
+    # with_ops: mention_tables reads the build ledger (ops.last_run); a read-only connection
+    # attaches it only on request (cdsci-lake ADR-0006).
+    con = lake_connect(read_only=True, with_ops=True)
     con.sql(f"SET temp_directory = '{os.environ.get('TMPDIR', '/data/davsean/tmp')}'")
     accession_table, name_table, provenance = mention_tables(con)
     repo_run = latest("repo_datasets")
-    build_pmc_mentions(con, accession_table, name_table, repo_run)
+    mw_run = latest("metabolomics_workbench")
+    build_pmc_mentions(con, accession_table, name_table, repo_run, mw_run)
     meta = {
         **snapshot_meta(con),
         "pmc_release": [
@@ -677,6 +747,7 @@ def stage_pmc_mentions() -> Path:
         "tables": [accession_table, name_table, "lake.pmc.documents", "lake.icite.metadata"],
         **provenance,
         "repo_datasets_run": str(repo_run),
+        "metabolomics_workbench_run": str(mw_run),
         "programs": PMC_PROGRAMS,
         "script": "scripts/stage_lake.py",
     }

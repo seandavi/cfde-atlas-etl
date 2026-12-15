@@ -34,7 +34,8 @@ CREATE OR REPLACE TABLE grant_ AS
     FROM '{d}/nodes/grant.parquet';
 CREATE OR REPLACE TABLE dataset AS
     SELECT node_id, label, resource, in_c2m2 FROM '{d}/nodes/dataset.parquet';
-CREATE OR REPLACE TABLE resource AS SELECT node_id, label FROM '{d}/nodes/resource.parquet';
+CREATE OR REPLACE TABLE resource AS
+    SELECT node_id, label, resource_type, program FROM '{d}/nodes/resource.parquet';
 CREATE OR REPLACE TABLE person AS SELECT node_id, label FROM '{d}/nodes/person.parquet';
 CREATE OR REPLACE TABLE org AS SELECT node_id, label FROM '{d}/nodes/org.parquet';
 
@@ -64,6 +65,16 @@ CREATE OR REPLACE TABLE mentions AS
         WHERE knowledge_level = 'knowledge_assertion'
         UNION ALL SELECT src, dst, relation FROM mention_label
         UNION ALL SELECT src, dst, NULL FROM '{d}/edges/mentions.parquet' WHERE relation IS NULL);
+-- paper -> program, the same one-method rule (#152): the classifier's relation for program pairs.
+CREATE OR REPLACE TABLE mentions_resource AS
+    WITH m AS (SELECT * FROM '{d}/edges/mentions_resource.parquet')
+    SELECT DISTINCT src, dst, relation FROM m WHERE method = '{label_method}';
+-- The classifier's attribution answer per (paper, dataset): null where it wasn't asked.
+CREATE OR REPLACE TABLE mention_attribution AS
+    SELECT src, dst, max(attribution_probability) AS attribution_probability
+    FROM '{d}/edges/mentions.parquet' WHERE method = '{label_method}' GROUP BY src, dst;
+CREATE OR REPLACE TABLE attributed_to AS
+    SELECT DISTINCT src, dst FROM '{d}/edges/attributed_to.parquet';
 CREATE OR REPLACE TABLE hosted_by AS SELECT DISTINCT src, dst FROM '{d}/edges/hosted_by.parquet';
 CREATE OR REPLACE TABLE dataset_funded_by AS
     SELECT DISTINCT src, dst FROM '{d}/edges/dataset_funded_by.parquet';
