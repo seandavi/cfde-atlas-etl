@@ -3,12 +3,12 @@
 default:
     @just --list
 
-# once per checkout, as CI does
+# as CI does; the dev tools are an optional extra
 sync:
     uv sync --extra dev
 
 # what .github/workflows/ci.yml runs
-check:
+check: sync
     uv run ruff check .
     uv run ruff format --check .
     uv run pyrefly check src tests
