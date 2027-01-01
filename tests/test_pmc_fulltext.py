@@ -85,10 +85,14 @@ def staged(tmp_path: Path) -> duckdb.DuckDBPyConnection:
     )
     con.execute(
         "CREATE TABLE lake.pmc.documents AS SELECT * FROM (VALUES "
-        "('PMC1', 11, 'd1', 't1', 'CC BY', '2026-10'), ('PMC2', NULL, NULL, 't2', 'CC BY-NC', '2026-10')"
+        "('PMC1', 11, 'd1', 't1', 'CC BY', '2026-10'), ('PMC2', NULL, NULL, 't2', 'CC BY-NC', '2026-10'),"
+        "('PMC8', NULL, 'D8', 't8', 'CC BY', '2026-10'), ('PMC9', NULL, 'd9', 't9', 'CC BY', '2026-10')"
         ") t(pmcid, pmid, doi, title, license, snapshot_version)"
     )
-    con.execute("CREATE TABLE lake.icite.metadata AS SELECT 11 pmid, 2024 AS year")
+    con.execute(
+        "CREATE TABLE lake.icite.metadata AS SELECT * FROM (VALUES (11, 'd1', 2024), (18, 'd8', 2023),"
+        " (19, 'd9', 2022), (20, 'd9', 2022)) t(pmid, doi, year)"
+    )
     stage["build_pmc_mentions"](con, "acc", "nm", repo_run, mw_run)
     return con
 
@@ -136,9 +140,15 @@ def test_stage_keeps_the_cfde_slice(staged: duckdb.DuckDBPyConnection) -> None:
         ("4dn",)
     ]
     papers = staged.sql(
-        "SELECT pmcid, pmid, year, license FROM papers WHERE pmcid IN ('PMC1', 'PMC2') ORDER BY 1, 2"
+        "SELECT pmcid, pmid, year, license FROM papers"
+        " WHERE pmcid IN ('PMC1', 'PMC2', 'PMC8', 'PMC9') ORDER BY 1, 2"
     ).fetchall()
-    assert papers == [("PMC1", 11, 2024, "CC BY"), ("PMC2", None, None, "CC BY-NC")]
+    assert papers == [
+        ("PMC1", 11, 2024, "CC BY"),
+        ("PMC2", None, None, "CC BY-NC"),
+        ("PMC8", 18, 2023, "CC BY"),  # no PMID in PMC: found by DOI (#162)
+        ("PMC9", None, None, "CC BY"),  # two PMIDs share the DOI: not guessed
+    ]
 
 
 def test_build_gates_text_by_license_and_keeps_known_datasets(

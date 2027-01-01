@@ -681,11 +681,17 @@ def build_pmc_mentions(
                  union select distinct pmcid from program_mentions),
       d as (select pmcid, any_value(pmid) pmid, any_value(doi) doi, any_value(title) title,
                    any_value(license) license, any_value(snapshot_version) pmc_release
-            from lake.pmc.documents where pmcid in (select pmcid from p) group by pmcid)
+            from lake.pmc.documents where pmcid in (select pmcid from p) group by pmcid),
+      -- PMC lacks the PMID of about a fifth of the papers; iCite has most of them by DOI (#162)
+      by_doi as (select lower(doi) doi, any_value(pmid) pmid from lake.icite.metadata
+                 where lower(doi) in (select lower(doi) from d where pmid is null)
+                 group by 1 having count(distinct pmid) = 1),
+      d2 as (select d.* replace (coalesce(d.pmid, b.pmid) as pmid)
+             from d left join by_doi b on b.doi = lower(d.doi))
       select p.pmcid, d.pmid, d.doi, d.title, i.year, d.license, d.pmc_release
-      from p left join d using (pmcid)
+      from p left join d2 d using (pmcid)
       left join (select pmid, any_value(year) AS year from lake.icite.metadata
-                 where pmid in (select pmid from d) group by pmid) i using (pmid)""")
+                 where pmid in (select pmid from d2) group by pmid) i using (pmid)""")
 
 
 def stage_repo_datasets() -> Path:
