@@ -32,5 +32,6 @@ SELECT n.node_id, coalesce(r.label, n.label) AS label,
        coalesce(r.resource_type,
                 CASE WHEN n.node_id IN ('resource:dbgap', 'resource:geo', 'resource:bioproject',
                                         'resource:sra') THEN 'repository' END) AS resource_type,
-       r.program, r.homepage, r.drc_asset_types, r.drc_assets, n.source, n.as_of
+       r.program, r.homepage, r.drc_asset_types, r.drc_assets, r.archived,
+       r.last_cf_support_fy, r.data_type, n.source, n.as_of
 FROM n LEFT JOIN registry_resource r USING (node_id)

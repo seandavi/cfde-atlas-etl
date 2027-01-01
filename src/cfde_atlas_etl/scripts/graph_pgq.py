@@ -35,7 +35,8 @@ CREATE OR REPLACE TABLE grant_ AS
 CREATE OR REPLACE TABLE dataset AS
     SELECT node_id, label, resource, in_c2m2 FROM '{d}/nodes/dataset.parquet';
 CREATE OR REPLACE TABLE resource AS
-    SELECT node_id, label, resource_type, program FROM '{d}/nodes/resource.parquet';
+    SELECT node_id, label, resource_type, program, archived, last_cf_support_fy, data_type
+    FROM '{d}/nodes/resource.parquet';
 CREATE OR REPLACE TABLE person AS SELECT node_id, label FROM '{d}/nodes/person.parquet';
 CREATE OR REPLACE TABLE org AS SELECT node_id, label FROM '{d}/nodes/org.parquet';
 
@@ -143,6 +144,10 @@ def strip_comments(sql: str) -> str:
 
 
 def run_queries(con: duckdb.DuckDBPyConnection, names: list[str] | None = None) -> None:
+    for path in sorted(QUERY_DIR.glob("setup/*.sql")):
+        for stmt in strip_comments(path.read_text()).split(";"):
+            if stmt.strip():
+                con.execute(stmt)
     for path in sorted(QUERY_DIR.glob("*.sql")):
         if names and path.stem not in names:
             continue

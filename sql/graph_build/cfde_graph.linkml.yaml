@@ -293,6 +293,17 @@ slots:
     range: json
     description: "Programs: live CFDE Workbench assets per asset type, e.g. {\"C2M2\": 8, \"XMT\": 6}."
 
+  archived:
+    range: boolean
+    description: "Programs: on the Common Fund's archived-initiatives list (cfde_programs.yaml, #151)."
+  last_cf_support_fy:
+    range: integer
+    description: >-
+      Programs: last fiscal year with at least $1M of Common Fund money in the Congressional
+      Justification budget tables (rows cited in cfde_programs.yaml); null when FY2026 still has it.
+  data_type:
+    description: "Programs: main kind of data, our grouping: sequencing, non_sequencing or multimodal_atlas."
+
   # --- #131 GitHub repositories (software nodes)
   stars:
     range: integer
@@ -369,7 +380,7 @@ classes:
     id_prefixes: [resource]
     annotations:
       id_scheme: "resource:<slug>, e.g. resource:hubmap"
-    slots: [resource_type, program, homepage, drc_asset_types, drc_assets]
+    slots: [resource_type, program, homepage, drc_asset_types, drc_assets, archived, last_cf_support_fy, data_type]
   Paper:
     is_a: Node
     description: >-
