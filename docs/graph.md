@@ -528,6 +528,8 @@ Without umbrella aliases, reuse is R03 49 / 12 and independent 36,268 / 462 (1.3
 "other CFDE awardee" papers deposit rather than reuse: about 140 of them are linked to one
 award (the Biomedical Data Commons Workbench OT2), mostly labs that deposited into Metabolomics
 Workbench. Compare R03 with independent work for a like-for-like reuse comparison.
+About 12% of program-level reuse labels are really mentions (gold-v1, `docs/reuse/classifier.md`;
+R03 14 of 14 correct), so the independent reuse counts are somewhat high.
 
 `sql/graph/09_fulltext_routes.sql`: papers mentioning a resource's datasets (hosted_by, or
 attributed_to for repository datasets), per route: the full-text scan, Europe PMC annotations

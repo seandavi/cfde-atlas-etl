@@ -1,0 +1,221 @@
+i	frame	stratum	group	src	dst	input_sha	label_opus	label_gpt	use_type	reason
+0	general	deposit	independent	pmid:39606465	resource:motrpac	1f06661ecdc5308f	deposit	deposit	deposit	consortium's own rat training paper; data on the MoTrPAC hub
+1	general	reuse	independent	pmid:37416767	resource:gtex	d1ee50ab74a0fa59	reuse_background	reuse_background	reuse_background	NADK/ID1 correlation checked in TCGA and GTEx
+2	funded	reuse	R03	pmid:41857048	resource:sennet	104a007b6397a782	reuse_methods	reuse_methods	reuse_methods	H5AD files downloaded from the SenNet portal to build cell type populations
+3	general	not_used	independent	pmid:33639396	resource:gtex	1a80f712a1ea40e5	mention_only	mention_only	mention_only	GTEx named as a current database
+4	general	unclear	independent	pmid:40825634	resource:hubmap	d8428e71b5fe0a4e	deposit	deposit	deposit	human kidney tissue collected and imaged as part of HuBMAP
+5	general	not_used	independent	pmid:26320939	resource:exrna	4b54e38379a95de9	mention_only	mention_only	mention_only	consortium grants acknowledged; review
+6	general	reuse	independent	pmid:23152838	resource:hmp	ff27ea1c1c4951fe	reuse_methods	reuse_methods	reuse_methods	statistical method developed for and applied to HMP data
+7	general	reuse	independent	epmc:PMC:PMC9936100	resource:sparc	7b7815d7e583445d	reuse_methods	reuse_methods	reuse_methods	SPARC datasets and protocols queried through APIs to build the tool
+8	general	reuse	independent	pmid:38693125	resource:motrpac	821908c5810635b3	reuse_analysis	reuse_analysis	reuse_analysis	MoTrPAC differential expression integrated with GTEx and GWAS; concurrent with the consortium
+9	general	reuse	independent	pmid:33293555	resource:scge	ca7899f5f7bdfd78	mention_only	mention_only	mention_only	"generic phrase ""somatic cell genome editing"", not the program"
+10	general	reuse	independent	epmc:PMC:PMC12378753	resource:b2ai_voice	8d3bbf57554c03f9	reuse_analysis	reuse_analysis	reuse_analysis	Bridge2AI-Voice v1 recordings analyzed
+11	general	deposit	independent	pmid:32913098	resource:gtex	27ee50f25c570492	deposit	deposit	deposit	GTEx Consortium flagship paper
+12	general	reuse	awardee	pmid:40501705	resource:motrpac	0ca3d8d7a7a921ff	reuse_methods	reuse_methods	reuse_methods	MoTrPAC gene sets in the training/benchmark collection
+13	funded	reuse	R03	pmid:41857048	resource:hubmap	7ddcb650b9362296	reuse_methods	reuse_methods	reuse_methods	H5AD files downloaded from the HuBMAP portal to build cell type populations
+14	funded	deposit	awardee	pmid:42056505	resource:metabolomics	608be37cd1ccd79b	deposit	deposit	deposit	own metabolomics, PR002945
+15	general	not_used	independent	epmc:PMC:PMC12539179	resource:cm4ai	cd335a62a441e630	mention_only	mention_only	mention_only	CM4AI described in an ethics paper
+16	general	reuse	independent	pmid:35749339	resource:scge	cdd688046ff1b1f6	reuse_methods	reuse_methods	reuse_methods	SCGE-established Ai9 reporter used to test editing; material, not data
+17	general	unclear	independent	pmid:35448488	resource:metabolomics	ad0a658ed077e9d3	mention_only	mention_only	mention_only	other meaning: Agilent Bravo Metabolomics Workbench instrument
+18	general	deposit	independent	pmid:41279200	resource:smaht	06f7449f49c9e44f	deposit	deposit	deposit	SMaHT Network benchmark data paper
+19	general	reuse	independent	pmid:42326517	resource:bridge2ai	bfc1bc9aec122c7f	reuse_analysis	reuse_analysis	reuse_analysis	CHoRUS multicenter EHR cohort analyzed
+20	funded	reuse	R03	pmid:41277691	resource:gtex	3c3a753ca32fcf7a	reuse_methods	reuse_methods	reuse_methods	model trained and validated on GTEx
+21	general	unclear	independent	epmc:PMC:PMC12315812	resource:sennet	97df9eb654275278	mention_only	mention_only	mention_only	SenNet marker guidelines followed; no data
+22	funded	deposit	awardee	pmid:40934088	resource:metabolomics	e991d51889f9916d	deposit	deposit	deposit	own metabolomics, 10.21228/M8N541
+23	funded	deposit	awardee	pmid:40903981	resource:metabolomics	2b9aeb0ded9fba69	deposit	deposit	deposit	own metabolomics, PR002227
+24	funded	deposit	awardee	pmid:41559164	resource:metabolomics	d33cdc5964a023a6	deposit	deposit	deposit	own metabolomics in MW
+25	general	deposit	independent	pmid:34769022	resource:komp2	d0af8b63378870fb	reuse_background	mention_only	mention_only	names IMPC phenotyping without using a result
+26	general	reuse	independent	pmid:41278982	resource:smaht	cb242c0e6ecc8a78	deposit	reuse_methods	deposit	SMaHT Network benchmark data paper
+27	funded	reuse	awardee	pmid:41757019	resource:metabolomics	9af1e893ed4dc4b7	reuse_analysis	reuse_analysis	reuse_analysis	two MW studies downloaded and analyzed
+28	general	reuse	independent	pmid:39975277	resource:glygen	9c63ae0d2bb1ea08	reuse_background	reuse_background	reuse_background	GlyGen searched for glycans matching a mass shift
+29	general	not_used	independent	pmid:30934765	resource:sparc	db3f5ae51df597dc	mention_only	mention_only	mention_only	other meaning: SPARC the protein
+30	funded	reuse	R03	pmid:39695169	resource:komp2	6294479718705b87	reuse_methods	reuse_methods	reuse_methods	IMPC genotype-phenotype files loaded into the knowledge graph
+31	general	deposit	independent	pmid:32213323	resource:4dn	ed6592da9258fabb	deposit	deposit	deposit	own Micro-C data at the 4DN portal
+32	general	unclear	independent	pmid:39790880	resource:lincs	edff52240970572a	mention_only	mention_only	mention_only	reference on L1000 clustering
+33	general	reuse	independent	pmid:40034430	resource:idg	18b275a60be97759	reuse_background	reuse_background	reuse_background	IDG druggable genome list queried for gene targets
+34	general	reuse	independent	pmid:37875675	resource:metabolomics	f428b37c753cd1ae	mention_only	mention_only	mention_only	reference to a MW tutorial
+35	funded	reuse	R03	pmid:38826261	resource:sennet	ffab7bbe110f74dd	reuse_methods	reuse_methods	reuse_methods	SenNet datasets downloaded and mapped to the HRA
+36	general	deposit	independent	pmid:39974131	resource:kidsfirst	784378d8b46e5916	reuse_analysis	reuse_background	reuse_analysis	public COG trial data from dbGaP and the Kids First portal, listed as public data
+37	general	reuse	independent	epmc:PMC:PMC12126234	resource:a2cps	56745736763d7001	mention_only	mention_only	mention_only	A2CPS as an example of a dataset
+38	general	deposit	independent	pmid:31178407	resource:lincs	c58483a5498a20b4	deposit	deposit	deposit	"dose response data in the HMS LINCS database, ""this paper"""
+39	general	reuse	independent	pmid:41278937	resource:cm4ai	6066af8395f9c9f9	reuse_methods	reuse_methods	reuse_methods	CM4AI images used to evaluate the model
+40	funded	reuse	R03	pmid:35440119	resource:gtex	8e67b587de603e78	reuse_background	reuse_background	reuse_background	GTEx eQTLs used to check imputed contacts
+41	general	not_used	independent	pmid:29384517	resource:komp2	f5f9e95eb061e2d9	mention_only	mention_only	mention_only	KOMP named as a project
+42	general	deposit	awardee	pmid:38693412	resource:motrpac	2c038cde66729697	deposit	deposit	deposit	MoTrPAC flagship paper
+43	general	deposit	independent	pmid:38826258	resource:bridge2ai	255bef3170520066	deposit	deposit	deposit	CM4AI is the Bridge2AI data generation project; its own data paper
+44	general	not_used	independent	pmid:39779957	resource:smaht	bbbd4150c2c611db	mention_only	mention_only	mention_only	SMaHT as a future resource
+45	funded	reuse	awardee	pmid:40501705	resource:hubmap	90e63e20e18d6515	reuse_methods	reuse_methods	reuse_methods	HuBMAP gene sets in the training/benchmark collection
+46	funded	reuse	awardee	pmid:42427569	resource:motrpac	d491fca44a1adf78	reuse_methods	reuse_methods	reuse_methods	MoTrPAC enrichment case study and pre-indexed repository for the tool
+47	general	unclear	independent	pmid:40302934	resource:b2ai_voice	0bd3db870cec6772	mention_only	deposit	deposit	consortium paper on its own data collection
+48	general	reuse	independent	pmid:30464051	resource:komp2	8846886bc72b6afd	reuse_background	reuse_background	reuse_background	KOMP/IMPC phenotype compared; ES cells obtained from KOMP
+49	general	reuse	independent	pmid:41943803	resource:hubmap	facf6f70c2936a0f	mention_only	reuse_methods	reuse_methods	HuBMAP cell populations used to design and show the plot
+50	general	reuse	independent	pmid:37642363	resource:4dn	bb32c49f4f3f16ae	reuse_background	reuse_background	reuse_background	Hi-C downloaded from the 4DN portal as supporting evidence
+51	general	unclear	independent	pmid:42156563	resource:smaht	a9181df900091464	mention_only	mention_only	mention_only	reference only
+52	general	not_used	independent	pmid:36417935	resource:metabolomics	ab3a24a0812a905b	mention_only	mention_only	mention_only	MW named as a repository
+53	funded	reuse	awardee	pmid:37460679	resource:lincs	5d50a73c00c85224	reuse_methods	reuse_methods	reuse_methods	LINCS L1000 signatures downloaded to build the knowledge graph
+54	general	reuse	independent	pmid:35595799	resource:4dn	0b0312afb6b517d2	reuse_background	reuse_background	reuse_background	public 4DN ChIA-Drop data compared at the target loop
+55	general	unclear	independent	pmid:40691161	resource:kidsfirst	e984cff65318df0a	deposit	reuse_methods	deposit	patients sequenced through a Kids First-funded study
+56	general	unclear	independent	epmc:PMC:PMC9237502	resource:hmp	a568156248f94122	mention_only	mention_only	mention_only	reference only
+57	general	unclear	independent	epmc:PMC:PMC12814444	resource:4dn	648b5e8132524d83	reuse_analysis	reuse_analysis	reuse_analysis	4DN Hi-C files, accessions listed, analyzed
+58	funded	deposit	awardee	pmid:38926365	resource:metabolomics	8ae8664355f14905	deposit	deposit	deposit	own metabolomics, ST003182
+59	funded	deposit	awardee	pmid:38313293	resource:metabolomics	7c491335090d577d	deposit	deposit	deposit	own metabolomics, ST002803
+60	general	deposit	independent	pmid:38276916	resource:hmp	5c0181c78406d24f	unclear	reuse_analysis	unclear	MOMS-PI data at the HMP DCC; text doesn't say whether these authors generated it
+61	general	deposit	independent	pmid:32219510	resource:4dn	ab82f336f4aac63b	deposit	deposit	deposit	own sequencing at the 4DN portal
+62	general	reuse	independent	pmid:42030938	resource:kidsfirst	3cc4b563b3d3fa0a	mention_only	mention_only	mention_only	Kids First DRC workflows run; software, not data
+63	general	reuse	independent	pmid:31217001	resource:lincs	5d23117945c799ed	reuse_methods	mention_only	mention_only	editorial describes another paper's use
+64	funded	reuse	R03	pmid:41835387	resource:gtex	869b321f8f6fbbba	reuse_background	reuse_background	reuse_background	GTEx used to infer tissue source of proteins
+65	funded	deposit	awardee	pmid:41266305	resource:metabolomics	3e1bf5e34341ea4a	deposit	deposit	deposit	own metabolomics, PR002653
+66	general	not_used	independent	pmid:32941995	resource:4dn	07936a23bffb42a7	mention_only	mention_only	mention_only	reference only
+67	general	unclear	independent	epmc:PMC:PMC13267125	resource:idg	b26f3bcfaad6379a	mention_only	mention_only	mention_only	reference only
+68	general	unclear	independent	pmid:39097583	resource:scge	29c048c25bdc7db9	mention_only	mention_only	mention_only	study run at an SCGE testing center; no data statement
+69	general	unclear	independent	pmid:41177834	resource:sparc	ff707a37561d1655	mention_only	reuse_background	reuse_background	SPARC dataset consulted for antibody validation
+70	general	reuse	independent	epmc:PMC:PMC10340377	resource:exrna	7605caae4242f351	reuse_analysis	reuse_methods	reuse_analysis	all public exRNA (ERCC) datasets downloaded and checked
+71	general	reuse	independent	pmid:36124777	resource:lincs	a81c1de283010119	reuse_methods	reuse_methods	reuse_methods	LINCS/CMap data used to build the CORN resource
+72	general	reuse	independent	pmid:25540185	resource:hmp	0ae0e8464439d4e0	reuse_methods	reuse_methods	reuse_methods	HMP genomes and annotations used to benchmark
+73	general	reuse	independent	pmid:42483429	resource:b2ai_voice	fc6fb484a412e44c	mention_only	mention_only	mention_only	alignment with the Bridge2AI-Voice agenda; mPower data used
+74	general	unclear	independent	epmc:PMC:PMC9209278	resource:a2cps	8d68c3efbae00938	deposit	mention_only	deposit	A2CPS's own design and protocol abstract
+75	funded	reuse	awardee	pmid:39565209	resource:lincs	4a3e7ea5c5321431	reuse_methods	reuse_methods	reuse_methods	LINCS consensus signatures processed into Harmonizome
+76	general	not_used	independent	pmid:41680846	resource:lincs	38d2851d4b8d3298	mention_only	reuse_methods	mention_only	LINCS cell dictionary named as an ontology
+77	general	deposit	independent	pmid:37467291	resource:scge	052641f9c98a229f	deposit	deposit	deposit	own data in the SCGE Toolkit
+78	funded	reuse	awardee	pmid:40133794	resource:lincs	b8e14b91876e3d01	mention_only	mention_only	mention_only	reference only
+79	general	deposit	independent	pmid:31078528	resource:lincs	3f7ef6dccb70dece	deposit	deposit	deposit	HMS LINCS center datasets from this paper
+80	funded	reuse	R03	pmid:33808985	resource:metabolomics	9acaa00b9085f465	reuse_methods	reuse_methods	reuse_methods	whole MW repository parsed to build and test mwtab
+81	funded	reuse	awardee	pmid:38693412	resource:gtex	594706bea99f71fc	reuse_background	unclear	reuse_background	GTEx v8 expression listed among external data used
+82	funded	reuse	awardee	pmid:35183110	resource:lincs	4329ebe9cc061b0d	reuse_methods	reuse_methods	reuse_methods	L1000 signature similarity used in DrugShot
+83	general	reuse	independent	pmid:40512453	resource:gtex	c9411150da193414	reuse_analysis	reuse_analysis	reuse_analysis	GTEx normals against TCGA tumors
+84	funded	reuse	R03	pmid:35672318	resource:lincs	0f4186ddf8e26b55	reuse_methods	reuse_methods	reuse_methods	TWAS signatures scored against CMap to evaluate the method
+85	general	reuse	independent	pmid:41222560	resource:metabolomics	453ece6a717f641d	reuse_methods	reuse_methods	reuse_methods	three MW datasets downloaded to benchmark clustering
+86	general	not_used	independent	pmid:32369553	resource:idg	66720a503cc0f34a	mention_only	mention_only	mention_only	IDG/Pharos in a table of databases
+87	funded	reuse	R03	pmid:38826261	resource:gtex	05c152e505b6ef31	reuse_methods	reuse_methods	reuse_methods	GTEx single-cell file downloaded and mapped to the HRA
+88	funded	deposit	awardee	pmid:38693412	resource:metabolomics	84ab4dc5456b5783	deposit	deposit	deposit	metabolomics deposited in MW, PR001020
+89	general	unclear	independent	pmid:38630592	resource:glygen	d732c4355a27f98c	mention_only	mention_only	mention_only	GlyGen as a possible source
+90	general	unclear	independent	epmc:PMC:PMC11740141	resource:komp2	98d05f4988ffb7fe	reuse_methods	mention_only	mention_only	IMPC mouse used as material, not data
+91	general	not_used	independent	pmid:40153587	resource:sennet	9de585d12f38cb62	mention_only	mention_only	mention_only	SenNet hallmarks cited
+92	general	deposit	independent	pmid:26484571	resource:gtex	b0caea3965fbb79b	deposit	deposit	deposit	GTEx's own biospecimen procurement paper
+93	general	not_used	independent	pmid:42466405	resource:glygen	44059b68ffcf6b8a	mention_only	mention_only	mention_only	GlyGen named as an example
+94	general	not_used	independent	epmc:PMC:PMC13361217	resource:hubmap	17e7e37e20ab85f9	mention_only	mention_only	mention_only	HuBMAP as an initiative
+95	general	not_used	independent	pmid:34445123	resource:scge	291c6322aabae7c3	mention_only	mention_only	mention_only	"generic phrase ""somatic cell genome editing"""
+96	general	reuse	independent	epmc:PMC:PMC11394075	resource:hubmap	f9aa4eea44aa8499	reuse_background	reuse_background	reuse_background	HuBMAP ASCT+B gene sets looked up for tissue specificity
+97	general	reuse	independent	pmid:39480497	resource:sennet	1c0909a504a29c49	reuse_background	reuse_background	reuse_background	genes compared with a SenNet database signature
+98	funded	reuse	awardee	pmid:40208796	resource:gtex	fe523fb98764793c	reuse_methods	reuse_methods	reuse_methods	GTEx gene sets used in the tool and its case study
+99	funded	deposit	awardee	pmid:38318337	resource:metabolomics	498d8558d37336aa	deposit	deposit	deposit	own metabolomics, PR001823
+100	general	deposit	independent	pmid:35727602	resource:kidsfirst	32370f07615c84a7	unclear	mention_only	unclear	model data on PedcBioPortal; unclear whose
+101	general	not_used	independent	epmc:PMC:PMC9661359	resource:motrpac	4960cae92fa4e9d3	mention_only	mention_only	mention_only	MoTrPAC described
+102	general	reuse	independent	pmid:42395516	resource:smaht	d1fa28d4bdee8c8c	deposit	deposit	deposit	SMaHT Network benchmark data
+103	general	not_used	independent	pmid:42346580	resource:hmp	3fd93c86594421c3	mention_only	mention_only	mention_only	reference only
+104	general	reuse	awardee	pmid:41674598	resource:a2cps	704a833ade320a8e	reuse_analysis	reuse_analysis	reuse_analysis	A2CPS data release 2.0.0 analyzed
+105	funded	deposit	awardee	pmid:40726995	resource:metabolomics	957b18e569fa9e76	deposit	deposit	deposit	own metabolomics, ST004023
+106	funded	reuse	R03	pmid:40832351	resource:glygen	bcd45cd6ca68d26b	reuse_methods	reuse_methods	reuse_methods	GlyGen data loaded into the knowledge graph
+107	general	unclear	independent	pmid:33005531	resource:gtex	8fc4a6aee8f27485	mention_only	mention_only	mention_only	review table of another study that used GTEx
+108	funded	reuse	R03	pmid:40832351	resource:metabolomics	a20b99cf08794bd8	reuse_methods	reuse_methods	reuse_methods	MW data loaded into the knowledge graph
+109	general	deposit	independent	pmid:41242751	resource:metabolomics	6c8c12a7df8a1da6	deposit	deposit	deposit	own metabolomics, M8PV7C
+110	general	deposit	independent	pmid:38405958	resource:hubmap	fc2e452c7928f537	deposit	deposit	deposit	own data on the HuBMAP portal
+111	general	reuse	independent	pmid:37500232	resource:exrna	bbbc3362e077dc80	reuse_analysis	reuse_background	reuse_analysis	exRNA Atlas RNA-seq data extracted for a figure
+112	general	deposit	independent	pmid:39271664	resource:glygen	6c0ef7b064a72018	deposit	mention_only	deposit	glycan array data to be deposited with GlyGen
+113	general	not_used	R03	pmid:41993383	resource:a2cps	e4d5bfc8f1943c0d	mention_only	mention_only	mention_only	CFDE overview describing the A2CPS DCC
+114	general	unclear	independent	pmid:41027845	resource:bridge2ai	335c9f50b2306ca4	reuse_analysis	reuse_analysis	reuse_analysis	AI-READI cohort analyzed
+115	general	deposit	independent	pmid:33083721	resource:komp2	0010cf4c98c8b30a	mention_only	deposit	mention_only	mouse lines to be deposited in KOMP; material, not data
+116	general	not_used	independent	pmid:31701156	resource:kidsfirst	a40cfcc32a19a6ef	mention_only	mention_only	mention_only	Kids First portal uses Mondo
+117	funded	deposit	awardee	pmid:41193662	resource:metabolomics	a3592250455541eb	deposit	deposit	deposit	own metabolomics, ST003984
+118	funded	reuse	awardee	pmid:38645198	resource:gtex	18836c238fac7b57	mention_only	mention_only	mention_only	GTEx named in describing Recount3
+119	funded	reuse	awardee	pmid:40179105	resource:gtex	4043cbb7483b07f9	reuse_methods	reuse_methods	reuse_methods	GTEx expression used in tool workflows
+120	general	not_used	independent	epmc:PMC:PMC12631117	resource:bridge2ai	f257ba189fff6d5a	mention_only	mention_only	mention_only	AI-READI in a table of cohorts
+121	funded	reuse	R03	pmid:41256645	resource:4dn	05ab5eb9c87d242c	reuse_methods	reuse_methods	reuse_methods	19 Hi-C samples from the 4DN portal used to build the database
+122	general	deposit	independent	pmid:29779700	resource:exrna	3bb5f82213332b35	deposit	deposit	deposit	fastq files in the exRNA Atlas
+123	general	reuse	independent	pmid:39763764	resource:bridge2ai	6fde531be69b6e6d	reuse_methods	reuse_methods	reuse_methods	framework validated on Bridge2AI data releases
+124	general	deposit	independent	pmid:28060806	resource:exrna	2d9cf1504ba4087f	deposit	deposit	deposit	fastq files in the exRNA Atlas
+125	general	unclear	independent	pmid:42045252	resource:exrna	69f7bc500bac613a	mention_only	mention_only	mention_only	exceRpt pipeline used; software, not data
+126	funded	reuse	R03	pmid:39833678	resource:komp2	bc56102abad40ed8	reuse_analysis	reuse_analysis	reuse_analysis	IMPC data release 20.1 queried for corneal phenotypes
+127	general	unclear	independent	pmid:32534963	resource:sparc	ad8a3983c85b33df	mention_only	mention_only	mention_only	o2S2PARC software
+128	funded	reuse	awardee	pmid:40208796	resource:komp2	aa205db4921bad58	reuse_methods	reuse_methods	reuse_methods	KOMP2 gene sets used in the tool
+129	funded	deposit	awardee	pmid:38844817	resource:metabolomics	fba1a02e65cfbe99	deposit	deposit	deposit	own LC-MS data, ST003154 and ST002791
+130	general	unclear	independent	pmid:42395546	resource:motrpac	22c7e88f432245ab	reuse_background	reuse_background	reuse_background	results compared with MoTrPAC tissue responses
+131	general	reuse	independent	pmid:34331854	resource:glygen	98696e349e5f52fc	reuse_background	reuse_background	reuse_background	GlyGen looked up for known glycosylation
+132	general	reuse	independent	epmc:PMC:PMC10045914	resource:komp2	2089e976b7b5fbfa	reuse_background	reuse_background	reuse_background	IMPC essential genes looked up for targets
+133	general	deposit	independent	pmid:41959775	resource:bridge2ai	490cb5071b180c03	deposit	deposit	deposit	AI-READI's own manual of procedures
+134	general	deposit	independent	pmid:27429748	resource:idg	08c0765665b8a890	mention_only	mention_only	mention_only	DTO developed in IDG; datasets support IDG but aren't from it
+135	funded	deposit	awardee	pmid:38001239	resource:metabolomics	1618398be38d577b	deposit	deposit	deposit	own metabolomics, ST002805
+136	general	not_used	independent	pmid:40894132	resource:b2ai_voice	14d3498629fc21cb	mention_only	mention_only	mention_only	Bridge2AI-Voice as an example
+137	general	deposit	independent	pmid:41331287	resource:sparc	a3cc45f45f3828df	deposit	deposit	deposit	own data on the SPARC portal
+138	funded	deposit	awardee	pmid:38172157	resource:metabolomics	2ee81ac261379da9	deposit	deposit	deposit	own lipidomics, ST002696
+139	general	deposit	independent	pmid:41963555	resource:sennet	a503bc97021c377b	deposit	deposit	deposit	own snRNA-seq on the SenNet portal
+140	random	reuse	independent	epmc:PMC:PMC13190827	resource:gtex	c3fb129c54216244	reuse_analysis	reuse_analysis	reuse_analysis	TCGA and GTEx expression integrated for differential analysis
+141	random	reuse	independent	epmc:PMC:PMC11795243	resource:gtex	434ac11cbeb21409	reuse_background	reuse_background	reuse_background	GTEx expression shown in a figure
+142	random	reuse	independent	epmc:PMC:PMC11190766	resource:gtex	21413423e9d2a34a	reuse_analysis	reuse_analysis	reuse_analysis	GTEx normals compared with TCGA tumors
+143	random	reuse	independent	epmc:PMC:PMC9263135	resource:gtex	36c94cf5d845b731	reuse_analysis	reuse_analysis	reuse_analysis	GTEx expression and splice variants of p62 analyzed
+144	random	not_used	independent	epmc:PMC:PMC10051075	resource:gtex	6d1a3aad2f517432	mention_only	mention_only	mention_only	reference only
+145	random	not_used	independent	pmid:31842339	resource:hmp	70e57fd50914eb66	mention_only	mention_only	mention_only	HMP named in a review
+146	random	reuse	independent	pmid:34210950	resource:gtex	a5e202bcd9f44927	reuse_analysis	reuse_analysis	reuse_analysis	TCGA and GTEx TPM values downloaded and compared
+147	random	reuse	independent	pmid:34830026	resource:gtex	14e2b8a838774454	reuse_analysis	reuse_analysis	reuse_analysis	gene sets built from 288 GTEx lungs
+148	random	not_used	independent	pmid:27725247	resource:komp2	ad7e51324cc54c19	mention_only	mention_only	mention_only	KOMP ES cell clone used; material, not data
+149	random	not_used	independent	pmid:28784182	resource:4dn	3fa2ab4fe363af29	mention_only	mention_only	mention_only	reference only
+150	random	reuse	independent	pmid:38789417	resource:gtex	93c955d5163309b0	reuse_analysis	reuse_analysis	reuse_analysis	colocalization with GTEx eQTLs and sQTLs
+151	random	reuse	independent	pmid:35868206	resource:gtex	de20c4af0fa05aeb	reuse_analysis	reuse_methods	reuse_analysis	GTEx eQTLs used to build the genetic score
+152	random	reuse	independent	pmid:31653878	resource:gtex	1a39df3943932e18	reuse_methods	reuse_methods	reuse_methods	GTEx bulk samples used to test the method
+153	random	reuse	independent	pmid:38818040	resource:gtex	ea75560325e8a40e	reuse_analysis	reuse_analysis	reuse_analysis	TWAS with GTEx v8 whole blood
+154	random	reuse	independent	epmc:PMC:PMC9402552	resource:gtex	3070a13fa2a99c53	reuse_background	reuse_background	reuse_background	normal breast expression from GTEx in a figure
+155	random	reuse	independent	pmid:40836245	resource:kidsfirst	9a2e3a2d3c08b5db	reuse_analysis	reuse_analysis	reuse_analysis	survival and ancestry data from the Kids First PedcBioPortal
+156	random	reuse	independent	epmc:PMC:PMC10008936	resource:gtex	1bbe4cbf6093ddff	reuse_background	mention_only	mention_only	GTEx finding reported in the introduction
+157	random	reuse	independent	epmc:PMC:PMC11410254	resource:gtex	2bb2e26f2c306b9c	reuse_analysis	reuse_analysis	reuse_analysis	GTEx profiles are the study data
+158	random	reuse	independent	pmid:31395005	resource:gtex	47b7b7692ddf23ab	mention_only	reuse_methods	mention_only	GTEx described in the introduction
+159	random	unclear	independent	pmid:32685770	resource:lincs	10e4a9e536b7c84c	mention_only	mention_only	mention_only	LINCS as an example
+160	random	unclear	awardee	pmid:39127042	resource:lincs	9c6b0a6f29e4ab31	mention_only	mention_only	mention_only	LINCS named in describing OCTAD
+161	random	reuse	independent	pmid:40279421	resource:hubmap	6d879d7cc3070cf9	mention_only	mention_only	mention_only	Azimuth tool run; software, not HuBMAP data
+162	random	reuse	independent	pmid:35015755	resource:gtex	0e554e891cb13b64	reuse_background	reuse_background	reuse_background	GTEx LCLs used for replication
+163	random	reuse	independent	pmid:35321494	resource:gtex	fe44f97dda6d318d	reuse_background	reuse_background	reuse_background	expression looked up on the GTEx portal
+164	random	reuse	independent	pmid:33330027	resource:gtex	a073bfd0236f80ba	reuse_background	reuse_analysis	reuse_background	tool analysis based on GTEx and TCGA samples
+165	random	not_used	independent	epmc:PMC:PMC10173774	resource:kidsfirst	f8fb7264662d8afb	mention_only	reuse_analysis	mention_only	policy landscape of Kids First DRC documents; no data used
+166	random	unclear	independent	pmid:31824252	resource:komp2	0ce426bffd2b279d	mention_only	mention_only	mention_only	reference only
+167	random	not_used	independent	pmid:33431240	resource:komp2	ab10b58b7b396010	mention_only	mention_only	mention_only	IMPC described
+168	random	deposit	independent	pmid:34662414	resource:metabolomics	09005fbc6cdf0b9c	deposit	deposit	deposit	own metabolomics in MW
+169	random	reuse	independent	pmid:26167874	resource:hmp	46d5f914b6a00044	reuse_analysis	reuse_analysis	reuse_analysis	HMP sequences searched for ribozymes
+170	random	reuse	independent	pmid:32060346	resource:lincs	47c87ffa84178ec3	reuse_analysis	reuse_methods	reuse_analysis	CMap Touchstone data compared with the remedy's signature
+171	random	not_used	independent	epmc:PMC:PMC9164086	resource:hmp	dec0d2791ac415fc	mention_only	mention_only	mention_only	reference only
+172	random	reuse	independent	pmid:34879089	resource:gtex	491d33faeeae75de	reuse_analysis	reuse_analysis	reuse_analysis	GTEx normal nerve tissue against TARGET tumors
+173	random	not_used	independent	pmid:39379923	resource:gtex	64cfcb3d4e6cc966	mention_only	mention_only	mention_only	GTEx suggested as a source
+174	random	reuse	independent	pmid:39186548	resource:gtex	dfeb5ec9c47ec3a9	reuse_analysis	reuse_analysis	reuse_analysis	GTEx normals added as the reference
+175	random	unclear	independent	pmid:36674959	resource:komp2	3b4a9c397fcc1ccc	mention_only	mention_only	mention_only	KOMP mice used; material, not data
+176	random	not_used	independent	pmid:30918418	resource:hmp	077ee958879bfaa9	mention_only	mention_only	mention_only	reference only
+177	random	reuse	independent	pmid:41752186	resource:gtex	bc1018c7ad1b5308	reuse_analysis	reuse_analysis	reuse_analysis	GTEx v8 models used for TWAS and tissue enrichment
+178	random	reuse	independent	pmid:30787307	resource:gtex	a61b10d37d249571	reuse_background	reuse_background	reuse_background	GTEx eQTL lookup of SNPs
+179	random	unclear	independent	epmc:PMC:PMC8945021	resource:lincs	8221ba1822cd4200	reuse_methods	reuse_methods	reuse_methods	LINCS gene-chemical associations built into the tool
+180	random	not_used	independent	pmid:31641508	resource:hmp	74b3f6b109760eff	mention_only	mention_only	mention_only	reference only
+181	random	not_used	independent	pmid:38057566	resource:gtex	cf177098f566bed8	mention_only	mention_only	mention_only	reference only
+182	random	not_used	independent	epmc:PMC:PMC10294448	resource:hmp	d190cc09c61cd1ac	mention_only	mention_only	mention_only	HUMAnN described
+183	random	reuse	independent	pmid:32554042	resource:gtex	cbc63a1c32da75f4	reuse_background	reuse_background	reuse_background	GTEx eQTL lookup
+184	random	reuse	independent	pmid:32734384	resource:gtex	c1307ef2e7ccd28f	reuse_background	reuse_background	reuse_background	SNPs queried against GTEx eQTLs
+185	random	not_used	independent	epmc:PMC:PMC11683634	resource:4dn	fd846a55f25102b6	mention_only	mention_only	mention_only	other meaning: oven model 400-4DN
+186	random	reuse	independent	epmc:PMC:PMC9222282	resource:gtex	3f0df6a77716ef4e	reuse_background	reuse_background	reuse_background	FUMA eQTL mapping on GTEx v8
+187	random	not_used	independent	pmid:35474341	resource:hmp	b6fbf66234664218	mention_only	mention_only	mention_only	reference only
+188	random	reuse	independent	pmid:37934721	resource:gtex	fcdfeac7685aeeb9	reuse_analysis	reuse_analysis	reuse_analysis	GEPIA2 comparison of TCGA tumors with GTEx normals
+189	random	reuse	independent	pmid:40501616	resource:gtex	416db7b2e8a57f4c	reuse_analysis	reuse_background	reuse_analysis	genes selected by GTEx tissue expression for analysis
+190	random	reuse	independent	pmid:39472746	resource:gtex	92e7ba719583cc8b	reuse_analysis	reuse_analysis	reuse_analysis	GTEx-TCGA comparison across cancers
+191	random	reuse	independent	pmid:41477871	resource:gtex	17000b3384a19575	reuse_analysis	reuse_methods	reuse_analysis	GTEx normal expression used to rank targets
+192	random	not_used	independent	pmid:34737453	resource:hubmap	4aeddd949e8dc894	mention_only	mention_only	mention_only	HuBMAP named as a consortium
+193	random	reuse	independent	pmid:38505747	resource:gtex	00188b2c3d36c52d	reuse_analysis	reuse_analysis	reuse_analysis	GTEx adrenal tissue used as controls
+194	random	not_used	independent	epmc:PMC:PMC11885281	resource:hmp	6c67073eeb1a9e72	mention_only	mention_only	mention_only	other meaning: HMP Brixton prison
+195	random	reuse	independent	pmid:31969651	resource:gtex	89d16ad5f611642b	reuse_background	reuse_background	reuse_background	GTEx expression used as a reference
+196	random	not_used	independent	pmid:31785367	resource:hmp	bd206f62745e676c	mention_only	mention_only	mention_only	reference only
+197	random	reuse	independent	pmid:41882355	resource:gtex	a20504f6e3e76577	reuse_background	reuse_background	reuse_background	variants annotated with GTEx v10 eQTLs
+198	random	unclear	independent	pmid:42268713	resource:komp2	b82e6d840fca1228	mention_only	mention_only	mention_only	KOMP mice used; material, not data
+199	random	reuse	independent	pmid:34741066	resource:gtex	7a085d52332b6eb5	reuse_analysis	reuse_background	reuse_analysis	colocalization with GTEx liver eQTLs
+200	random	reuse	independent	pmid:34648033	resource:gtex	e470a07b0246ab6f	mention_only	mention_only	mention_only	GTEx as a future dataset
+201	random	unclear	independent	epmc:PMC:PMC13243369	resource:komp2	21dfe559a04e672a	mention_only	unclear	mention_only	other meaning: iMPC cells
+202	random	reuse	independent	pmid:37872487	resource:gtex	f8c2dd3ad766593e	mention_only	mention_only	mention_only	reference only
+203	random	not_used	independent	pmid:29538394	resource:gtex	c83fb71a405062bb	mention_only	mention_only	mention_only	reference only
+204	random	not_used	independent	pmid:42381049	resource:hmp	cf63c8054704aafe	mention_only	mention_only	mention_only	HMP finding cited
+205	random	reuse	independent	pmid:41330162	resource:komp2	2fa0995af5ba7f7a	reuse_background	reuse_background	reuse_background	own result compared with IMPC data
+206	random	reuse	independent	epmc:PMC:PMC9532607	resource:gtex	f5f1a80adbd1ecdb	reuse_analysis	reuse_analysis	reuse_analysis	TCGA TARGET GTEx cohort analyzed
+207	random	not_used	independent	pmid:23836415	resource:hmp	883a3fd7fac8795b	mention_only	mention_only	mention_only	HMP named
+208	random	reuse	independent	pmid:36629266	resource:4dn	52b83bfcf5fd9c9f	reuse_analysis	reuse_methods	reuse_analysis	4DN portal data used in all analyses
+209	random	reuse	independent	pmid:31616474	resource:gtex	f7565d8c850afb78	reuse_analysis	reuse_analysis	reuse_analysis	GEPIA comparison with GTEx normals
+210	random	reuse	independent	epmc:PMC:PMC10907741	resource:gtex	39d308183e342db1	reuse_analysis	reuse_analysis	reuse_analysis	GTEx eQTLs used for Mendelian randomization
+211	random	not_used	independent	pmid:34291353	resource:komp2	3ec46c5883cacae4	mention_only	mention_only	mention_only	IMPC named as a database
+212	random	not_used	independent	pmid:33836003	resource:idg	342ccb6c71dc6adb	mention_only	mention_only	mention_only	reference only
+213	random	reuse	independent	pmid:37505149	resource:gtex	be60428fb6ec12e1	reuse_analysis	reuse_analysis	reuse_analysis	MMP9 expression compared in TCGA and GTEx
+214	random	unclear	independent	pmid:42093611	resource:komp2	5c1eca00e0c41efa	deposit	deposit	deposit	KOMP program paper on its own lines
+215	random	reuse	independent	pmid:31513928	resource:gtex	db359ab29a5510a9	mention_only	reuse_analysis	mention_only	GTEx named in describing another study
+216	random	reuse	independent	pmid:41282743	resource:gtex	4b837b019ad90f96	reuse_methods	reuse_methods	reuse_methods	GTEx fine-mapping data used in the framework
+217	random	reuse	independent	pmid:33025261	resource:lincs	67701ba188a21b17	reuse_analysis	reuse_analysis	reuse_analysis	CMap queried with the BCG signature
+218	random	reuse	independent	pmid:33977200	resource:gtex	ddfab94c5254afc9	reuse_background	reuse_background	reuse_background	eQTL and expression lookup in GTEx
+219	random	reuse	independent	epmc:PMC:PMC10837620	resource:gtex	056fad237d477515	reuse_background	reuse_background	reuse_background	eQTL lookup on the GTEx portal

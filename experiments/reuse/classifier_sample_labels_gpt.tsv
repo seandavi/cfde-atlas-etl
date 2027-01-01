@@ -1,0 +1,195 @@
+i	use_type	attribution	reason
+0	deposit		The authors explicitly deposited newly produced mouse brain data to 4DN.
+1	reuse_background		Downloaded LAD annotations served as a reference for the infection study.
+2	reuse_methods		The Hi-C file is listed among sources for the integrated Petagraph resource.
+3	unclear		Bare dataset references do not reveal whether the data were generated or used.
+4	reuse_methods		Human HCT-116 Hi-C maps were used to evaluate the TAD caller.
+5	reuse_background	no	Independent stem-cell profiles appear among external datasets for comparison.
+6	reuse_analysis	no	Independent developmental DLX ChIP-seq peaks were downloaded for integrative analysis.
+7	deposit	unsure	Study released its retinal ATAC-seq data; 4DN production is not established.
+8	deposit	no	The study deposited diet-related methylation profiles, not a 4D Nucleome release.
+9	reuse_analysis	unsure	Obtained GM12878 ChIA-PET for chromatin analysis; 4DN generation is not established.
+10	deposit	no	The authors deposited ADAR profiling data unrelated to Bridge2AI-Voice.
+12	reuse_methods		The authors accessed the dataset to compare RNA sequencing analysis tools.
+14	reuse_methods		The dataset was processed as an entry in the exercise expression database.
+16	deposit	no	The authors deposited melanoma cell perturbation microarrays, not exRNA consortium data.
+17	deposit	no	The authors deposited muscle atrophy profiling, not exRNA consortium data.
+18	reuse_background	unsure	Accession identifies untreated kidney injury controls reported in the results.
+19	reuse_methods	no	Earlier hydro-tRNAseq profiles benchmark mim-tRNAseq; the source concerns intracellular tRNA processing.
+20	reuse_analysis	unsure	The study screened downloaded miRNA profiles; exRNA consortium provenance is not stated.
+21	deposit	no	Deposits bacterial transcriptomics from an independent mucin study.
+22	reuse_analysis	yes	Downloaded genomic and transcriptomic data came from the GTEx program's own release.
+23	reuse_methods	yes	Accesses GTEx age data for evaluation of the epigenetic clock.
+24	reuse_analysis	no	Independent pancreatic islet RNA-seq was retrieved for integrated disease analysis.
+27	reuse_background		Methods link the HMP cohort as an external reference for study subjects.
+28	reuse_methods		Downloaded HMP metagenomes support development of the viral biomarker discovery approach.
+30	reuse_methods		Obtains HMP sample metadata for developing or evaluating the power analysis package.
+31	unclear		Only a dbGaP accession fragment is supplied; its analytical role is unspecified.
+32	reuse_analysis	yes	Uses HMP production metagenomes to profile lateral gene transfer in the microbiome.
+33	reuse_methods	yes	Downloaded HMP phase III samples were used to evaluate YAMP.
+34	reuse_analysis	yes	Analyzes downloaded HMP production metagenomes alongside the IBD cohort.
+35	reuse_background	yes	Searches HMP reference genomes to check the pathway’s presence in human microbiota.
+36	reuse_methods	yes	Uses HMP ulcerative colitis samples to validate PR-signature clustering.
+37	reuse_methods		The HuBMAP spleen dataset was harmonized and used in a spatial method demonstration.
+38	reuse_methods		HuBMAP spleen profiles were used to demonstrate the spatial analysis method.
+39	reuse_methods		The HuBMAP small intestine image was used in the annotation method study.
+40	reuse_methods		Public HuBMAP ATAC-seq was analyzed to demonstrate Cellar.
+41	reuse_methods		Uses a HuBMAP intestine image to evaluate cell-type annotation.
+42	reuse_methods	no	HG002 benchmark calls were intersected with clinically relevant genes, not HuBMAP atlas data.
+43	deposit	no	Study deposited mouse lung RNA-seq generated for its mechanistic experiments.
+44	reuse_background	unsure	Public human marrow profiles complement the mouse study; HuBMAP generation is not established.
+45	reuse_background	unsure	Kidney profiles served as an organ-specificity check; the source consortium is not explicit.
+46	reuse_analysis	no	The methylation analysis uses Human Pangenome Reference Consortium sequencing, not HuBMAP data.
+47	reuse_background	no	The authors used their earlier independent steroid-response dataset to identify reference genes.
+49	reuse_analysis	no	Independent Hair-GEL embryonic skin profiles contributed placode and epithelium samples for analysis.
+50	reuse_background	no	Uses independent normal cortex expression data as a reference in glioma comparisons.
+51	reuse_analysis	no	Independent developmental cortex expression served as normal samples in glioblastoma analyses.
+52	reuse_analysis		Uses African and Asian Kids First cohort sequence and phenotype data.
+53	deposit		Explicitly deposits this paper’s genetic sequencing data under the target accession.
+54	reuse_analysis		Analyzes Kids First validation and trio samples for germline predisposition.
+55	reuse_analysis		The authors filtered Kids First trio genomes for candidate variants.
+56	reuse_analysis		The manuscript used existing Kids First phenotypes and genomes to study cleft variants.
+57	unclear	no	Lists an external cardiac development accession without explaining its role.
+58	reuse_methods	no	Uses an external developmental dataset to demonstrate the StaVia method.
+60	deposit	no	Deposits RNA-seq from a paternal arsenic exposure study, not KOMP phenotyping.
+62	deposit		LINCS consortium paper describes standardizing and publicly releasing center datasets including LDG-1444.
+63	mention_only		Provides a numbered reference to the LINCS dataset without describing its use.
+64	reuse_background		Retrieves LINCS ovarian cancer expression profiles for comparison with its proteomics findings.
+65	deposit		A LINCS consortium paper documents public release of its centers' proteomics data.
+66	deposit		The study releases its processed cardiotoxicity proteomics as LDG-1444.
+67	deposit	no	The authors released their vascular mimicry RNA sequencing, not a LINCS resource.
+68	reuse_background	yes	HMS LINCS expression profiles supplied external evidence for the breast cancer study.
+69	reuse_analysis	no	Independent Alzheimer's brain RNA-seq contributed differential expression results to the disease analysis.
+70	reuse_methods	unsure	MCF7 profiles support method evaluation; LINCS production is not established.
+71	reuse_analysis	yes	The authors downloaded Broad LINCS perturbation signatures to identify drug targets.
+72	deposit		The authors deposited raw metabolomics from their experiments, including ST003022.
+73	deposit		The paper shares its mass spectrometry data as Workbench study ST003045.
+74	reuse_methods		ST000419 benchmarks feature selection stability and prediction accuracy.
+75	deposit		The authors deposited their complete metabolomics dataset in Metabolomics Workbench.
+76	deposit		Raw NMR data from the study were shared as ST002417.
+77	deposit	no	Reports GEO deposition of the study’s RNA-seq, not program-generated metabolomics data.
+78	reuse_analysis	no	Independent exercise-training muscle RNA-seq was downloaded for comparative analysis.
+79	deposit	no	Deposits study-generated stem-cell RNA-seq and ChIP-seq, not program-generated data.
+80	reuse_analysis	no	Previously published FoxO lab RNA-seq was reused for transcriptomic analysis.
+81	reuse_background	no	Prior lab-generated glioma ChIP-seq was checked for cytokine regulation.
+82	deposit	unsure	This paper contributed ExcHMDP RNA-seq; MoTrPAC generation is not established.
+83	reuse_methods	no	Independent mouse muscle single-cell profiles were incorporated into a cross-species aging atlas.
+84	deposit	no	The paper releases its own PLIER study data, not MoTrPAC exercise data.
+85	deposit	no	Deposits Parkinson’s exercise study data without evidence of MoTrPAC consortium generation.
+86	reuse_analysis	no	The analysis reuses a Parkinson's disease rehabilitation cohort, not a MoTrPAC release.
+88	reuse_background		Public embryonic stem cell Micro-C was analyzed for comparison with osteoclasts.
+89	reuse_methods		Downloaded Repli-seq profiles supplied replication labels for the HiChew method study.
+90	mention_only		Only repository references are supplied; no analytical role is described.
+91	reuse_background		Downloaded Hi-C compartment scores provide reference context for nucleosome wrapping.
+92	mention_only	no	The cited heart disease interactome dataset is not identified as SCGE data.
+93	deposit	unsure	Paper deposited its sequencing data; SCGE generation is not established.
+94	reuse_methods	no	The framework uses a cardiac infection dataset unrelated to SCGE data generation.
+96	deposit	no	Reports deposition of kidney study single-cell data, with no SCGE consortium link.
+97	deposit		Deposits this study’s FFPE PhenoCycler data in the SenNet portal.
+98	deposit		The aging heart study shares its supporting data through SenNet.
+99	deposit		Study-generated ovarian snRNA-seq was uploaded to the SenNet database.
+100	deposit		The SenNet collection named for RamanOmics corresponds to the study's own data release.
+101	deposit		Deposits the study’s spatial ATAC-seq data in the SenNet portal.
+102	deposit	no	This mechanistic CASP4 study deposited its own RNA sequencing, not a SenNet release.
+103	reuse_analysis	unsure	Public mouse muscle profiles were analyzed by cell type; SenNet generation is unconfirmed.
+104	reuse_methods	unsure	The psoriasis dataset supports STew evaluation, but SenNet provenance is not shown.
+105	mention_only	no	The cited barcoded-genotype study is unrelated to SenNet data generation.
+106	reuse_analysis	unsure	The study downloaded and normalized muscle profiles; HuBMAP provenance is not established.
+107	mention_only		The ASCENT demo is cited in a review of SPARC outcomes.
+108	unclear		Data availability cites the DOI, but its minipig dataset conflicts with the rat study.
+109	deposit		The paper's vagus nerve stimulation data were collected for SPARC and shared.
+110	mention_only		The SPARC dataset appears only as a reference.
+111	deposit		Repository citation identifies a dataset with the exact study title.
+112	deposit	unsure	The authors deposited their LCM RNA sequencing; SPARC generation is not established.
+113	deposit	unsure	The authors deposited their spatial transcriptomics; SPARC generation is not established.
+114	deposit	unsure	The authors deposited their LCM-qPCR data; SPARC generation is not established.
+115	deposit	no	Deposits atrial expression data from an independent knockout study.
+116	deposit	unsure	The authors deposited their single-cell RNA sequencing; SPARC generation is not established.
+117	reuse_methods		Uses 4DN loop calls to demonstrate the ontology and knowledge graph queries.
+118	mention_only		Only the 4D Nucleome project paper is cited.
+119	reuse_methods		Downloaded 4DN chromatin data were used to evaluate DiffDomain.
+120	reuse_analysis		Analyzes portal Hi-C data across cell types to study structure at eQTL loci.
+121	mention_only		Cites 4D Nucleome standards without reporting dataset use.
+122	reuse_background		A2CPS candidate proteins guided selection of four assay targets.
+124	mention_only		The review describes A2CPS goals but does not use its data.
+127	mention_only		Describes Bridge2AI-Voice among existing corpora without using its voice data.
+128	mention_only		Names the Bridge2AI-Voice release without stating how the paper used it.
+129	mention_only		Summarizes a consortium symposium without reporting data generation or use.
+130	mention_only		The event report describes dataset demonstrations without analyzing or releasing the data.
+131	mention_only		Lists Bridge2AI-Voice consortium members without using consortium data.
+132	mention_only		Bridge2AI funding is cited in a discussion of bias mitigation.
+133	mention_only		Describes Bridge2AI’s aims without reporting use of program data.
+134	mention_only		Workshop report describes AI-READI and its data-sharing plans without using its data.
+135	mention_only		Bridge2AI is introduced as motivation for standardized wearable data.
+136	mention_only		Bridge2AI recommendations appear only in the references.
+137	deposit		CM4AI data-generation paper describes the project’s cell maps and assays.
+138	reuse_methods		The released CM4AI images were fetched to assemble a model testing dataset.
+139	deposit		Framework team packages and deposits CM4AI consortium data releases.
+140	mention_only		The paper describes CM4AI's goals without using its data.
+141	mention_only		CM4AI is named as a collaborator enabling additional modality connections.
+142	mention_only		The exRNA consortium appears only in a reference.
+143	mention_only		Cites an exRNA Atlas analysis without evidence of using its data.
+144	mention_only		The exRNA Atlas is a possible future integration destination, not a data source.
+145	reuse_methods		Downloads ERCC samples to build the deepBase expression atlas.
+146	mention_only		The review discusses ERCC atlas curation without using the atlas data.
+147	reuse_background		GlyGen mass lookups supported tentative assignments of observed N-glycans.
+148	mention_only		GlyGen appears only in the references.
+149	reuse_background		GlyGen marker lookup supported interpretation of the study's own glycan fragments.
+150	reuse_methods		GlyGen supplies glycoinformatics data for the GlycoShape resource.
+151	deposit		Authors made their O-GlcNAcome catalog available through GlyGen.
+152	reuse_analysis		Downloaded GTEx expression profiles were analyzed alongside tumor data.
+153	reuse_analysis		Analyzes GTEx normal samples with TCGA tumors for pan-cancer expression profiling.
+154	reuse_background		GTEx was consulted for TLR4 eQTL annotations of associated SNPs.
+155	mention_only		Adopts GTEx's statistical thresholding procedure, not GTEx data.
+156	reuse_background		Checks expression of three candidate RNAs across normal tissues in GTEx.
+157	mention_only		Cites an HMP erratum without reporting use of HMP data.
+158	mention_only		The salmon study references HMP papers without using their data.
+159	mention_only		HMP papers appear as references without evidence their data were used.
+160	mention_only		HMP comparative genomics findings are cited as prior work.
+161	mention_only		HMP sequencing accessions identify the bacterial strain; sequence use is not shown.
+162	reuse_background		The HuBMAP Azimuth reference supported validation of manual blood cell annotations.
+163	reuse_methods		Evaluates 3DCellComposer segmentation using three HuBMAP imaging datasets.
+164	reuse_background		Uses HuBMAP mappings to interpret enterovirus susceptibility genes by tissue and cell type.
+165	reuse_methods		HuBMAP CODEX data were used to evaluate segmentation marker choices.
+166	mention_only		Discusses HuBMAP brain datasets as promising resources without using them.
+167	reuse_background		Published IDG genes were used to cross-check genes identified by GWAS.
+168	reuse_background		IDG target development levels supplied context for the identified risk genes.
+169	reuse_background		Pharos druggability annotations narrowed the list of candidate surface proteins.
+170	mention_only		Pharos classifications illustrate the dark target concept without new data use.
+171	mention_only		Only the Pharos paper is cited; no integration or lookup is shown.
+172	reuse_analysis		Kids First neuroblastoma RNA sequencing was obtained for the tumor surfaceome analysis.
+174	reuse_background		Looks up selected glioma gene expression values through the Kids First portal.
+175	reuse_background		Kids First pediatric tumor data are listed alongside the primary advanced tumor cohort.
+176	mention_only		Kids First is listed as a clinical genomics resource without demonstrated use.
+177	reuse_background		Overlaps expressed genes with KOMP phenotype records to interpret placentation findings.
+178	mention_only		KOMP supplied animals and sperm, not a phenotyping dataset.
+179	reuse_background		IMPC phenotype data corroborated the authors' knockout mouse body-weight findings.
+182	mention_only		Only the LINCS L1000 paper is cited.
+183	mention_only		The queried CMap Build02 predates LINCS; the LINCS L1000 paper is cited.
+184	reuse_background		Queried CMap signatures to nominate candidate drugs for the active stroma.
+185	reuse_analysis		Analyzes LINCS perturbation profiles to identify similar drugs and candidate targets.
+186	mention_only		L1000 is cited as an example of large-scale profiling, without data use.
+187	deposit		Study-generated plasma bile acid composition was deposited in Workbench project PR001116.
+188	deposit		Shares this study’s untargeted metabolomics files and annotations through the Workbench.
+190	deposit		The authors uploaded their trout metabolite analyses to Metabolomics Workbench.
+192	mention_only		Only the MoTrPAC consortium overview is cited.
+193	mention_only		The guide describes MoTrPAC's mission without using its data.
+194	mention_only		Describes MoTrPAC's data harmonization and scripts without showing data use.
+195	deposit		Consortium paper describes generated rat exercise data and a public biorepository.
+196	mention_only		Introduces MoTrPAC as related research without using its data.
+197	mention_only		Only the SCGE program paper is cited.
+198	deposit		The consortium paper describes its own swine reporter model and characterization.
+201	mention_only		The paper notes SCGE as a successor initiative without using its data.
+202	mention_only		Discusses SenNet's origins and goals without using its data.
+203	mention_only		SenNet is a prospective beneficiary of the vascular segmentation method.
+204	reuse_methods		Consults SenNet while selecting protein features for the biomarker model.
+205	mention_only		Cites SenNet recommendations without using program data.
+206	mention_only		Acknowledges SenNet funding without reporting use or sharing of program data.
+207	mention_only		Discusses SMaHT’s cataloging goals without reporting data use.
+208	mention_only		Discusses SMaHT resources as a future need, not data used here.
+209	mention_only		SMAHT means Small Amplitude Helical Technology, not the NIH program.
+210	mention_only		Describes SMaHT’s goals, data generation, and portal without reporting data use.
+211	mention_only		SMaHT data are proposed for future work only.
+214	mention_only		Discusses SPARC’s motivation without using program data.
+215	deposit		Study-generated ganglion data are slated for public release through SPARC.
+216	deposit		Directs readers to the study’s data on the SPARC portal.

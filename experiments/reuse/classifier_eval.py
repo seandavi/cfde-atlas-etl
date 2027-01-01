@@ -94,6 +94,10 @@ def main() -> None:
 
     # --- hand-labeled sample
     lab = list(csv.DictReader(open(HERE / "classifier_sample_labels.tsv"), delimiter="\t"))
+    n_lab = len(lab)
+    lab = [r for r in lab if (r["src"], r["dst"]) in preds]  # pairs the graph no longer has
+    if len(lab) < n_lab:
+        print(f"{n_lab - len(lab)} of {n_lab} hand-labeled pairs are no longer classified.\n")
     pairs = [(r["use_type"], preds[(r["src"], r["dst"])]["use_type"]) for r in lab]
     acc = sum(a == b for a, b in pairs) / len(pairs)
     print(
