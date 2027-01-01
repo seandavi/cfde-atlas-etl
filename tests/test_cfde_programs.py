@@ -13,6 +13,10 @@ def test_registry() -> None:
     reuse = reg.reuse_programs()
     assert reuse["Bridge2AI-CM4AI"][0] == "cm4ai" and reuse["KOMP2"][0] is None
     assert "Bridge2AI" not in reuse
+    last_fy = {p.id: p.last_cf_support_fy for p in reg.programs}
+    assert last_fy["gtex"] == 2017 and last_fy["smaht"] is None
+    # an archived program's support has ended
+    assert all(p.last_cf_support_fy for p in reg.programs if p.archived)
 
 
 def test_page_links_and_drift() -> None:

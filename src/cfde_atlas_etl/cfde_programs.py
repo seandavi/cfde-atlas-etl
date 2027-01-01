@@ -37,6 +37,11 @@ class Program(_Model):
     id: str
     name: str
     full_name: str
+    archived: bool
+    last_cf_support_fy: int | None
+    cf_support_source: str
+    data_type: Literal["sequencing", "non_sequencing", "multimodal_atlas"]
+    data_type_note: str | None = None
     drc: str
     c2m2: list[str]
     components: list[Component] = []
@@ -59,6 +64,8 @@ class Registry(_Model):
     source: str
     centers_source: str
     checked: dt.date
+    archived_source: str
+    metadata_checked: dt.date
     programs: list[Program]
     centers: list[Center]
 

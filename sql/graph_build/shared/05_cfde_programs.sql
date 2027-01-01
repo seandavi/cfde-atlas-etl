@@ -22,6 +22,7 @@ CREATE OR REPLACE TEMP TABLE registry_resource AS
 WITH p AS (
     SELECT * FROM read_json('{{staged:cfde_programs}}/programs.ndjson.gz',
         columns = {id: 'VARCHAR', name: 'VARCHAR', full_name: 'VARCHAR', drc: 'VARCHAR',
+                   archived: 'BOOLEAN', last_cf_support_fy: 'INTEGER', data_type: 'VARCHAR',
                    portals: 'VARCHAR[]', components: 'STRUCT(id VARCHAR, name VARCHAR)[]'})
 ),
 m AS (
@@ -32,13 +33,13 @@ m AS (
 )
 SELECT 'resource:' || p.id AS node_id, p.name AS label, 'program' AS resource_type, p.id AS program,
        p.portals[1] AS homepage, coalesce(m.drc_asset_types, []) AS drc_asset_types,
-       coalesce(m.drc_assets, '{}'::JSON) AS drc_assets
+       coalesce(m.drc_assets, '{}'::JSON) AS drc_assets, p.archived, p.last_cf_support_fy, p.data_type
 FROM p LEFT JOIN m USING (drc)
 UNION ALL
-SELECT 'resource:' || c.id, c.name, 'program_component', p.id, NULL, NULL, NULL
+SELECT 'resource:' || c.id, c.name, 'program_component', p.id, NULL, NULL, NULL, NULL, NULL, NULL
 FROM p, unnest(p.components) t(c)
 UNION ALL
-SELECT 'resource:' || id, name, 'center', NULL, homepage, NULL, NULL
+SELECT 'resource:' || id, name, 'center', NULL, homepage, NULL, NULL, NULL, NULL, NULL
 FROM read_json('{{staged:cfde_programs}}/centers.ndjson.gz',
     columns = {id: 'VARCHAR', name: 'VARCHAR', homepage: 'VARCHAR'});
 

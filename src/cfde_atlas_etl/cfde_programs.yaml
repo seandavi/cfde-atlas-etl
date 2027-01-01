@@ -9,6 +9,16 @@
 #   id        resource:<id> node in the graph; stable, the C2M2 DCC slug where there is one
 #   name      short name (also the experiments/reuse program name)
 #   full_name name on the CFDE Workbench (current_dccs.tsv label)
+#   archived  on the Common Fund's archived-initiatives list (archived_source below)
+#   last_cf_support_fy  last fiscal year with at least $1M for the program in the budget tables of
+#             the Common Fund Congressional Justifications (CJs,
+#             https://commonfund.nih.gov/about/budgetrequests), by final or enacted dollars.
+#             Smaller amounts after it are close-out and are in cf_support_source. null: FY2026,
+#             the latest enacted year, still has $1M or more. Dollars, not project activity:
+#             awards can run for years after the last dollar, and other NIH money may follow.
+#   cf_support_source   the CJ rows behind it (PDF page, not the printed page number)
+#   data_type sequencing | non_sequencing | multimodal_atlas: the program's main kind of data, our
+#             grouping (not NIH's); data_type_note where a program spans kinds
 #   drc       CFDE Workbench DCC short_label: cfde.cloud/info/dcc/<drc>, the DRC asset folder
 #   c2m2      C2M2 DCC slugs whose datasets are the program's (none: no C2M2 loaded)
 #   components  sub-resources with their own C2M2 DCC (Bridge2AI's data generation projects):
@@ -29,11 +39,18 @@
 source: https://cfde.cloud/info/dcc
 centers_source: https://cfde.cloud/info/centers
 checked: 2026-12-10
+archived_source: https://commonfund.nih.gov/archived-initiatives
+metadata_checked: 2027-01-01  # archived, last_cf_support_fy, data_type (#151)
 
 programs:
   - id: 4dn
     name: 4DN
     full_name: 4D Nucleome
+    archived: false
+    last_cf_support_fy: 2024
+    cf_support_source: 'FY2026 CJ, PDF p. 8: FY2024 final $28,085 (thousands). FY2027 CJ, PDF p. 8: FY2025 final $208, FY2026 enacted $0'
+    data_type: sequencing
+    data_type_note: 'Hi-C and related chromatin assays; also imaging'
     drc: 4DN
     c2m2: [4dn]
     portals: [https://www.4dnucleome.org/, https://data.4dnucleome.org/]
@@ -46,6 +63,11 @@ programs:
   - id: a2cps
     name: A2CPS
     full_name: Acute to Chronic Pain Signatures
+    archived: false
+    last_cf_support_fy: 2025
+    cf_support_source: 'FY2027 CJ, PDF p. 8: FY2025 final $3,823 (thousands), FY2026 enacted $878, FY2027 request $340'
+    data_type: non_sequencing
+    data_type_note: 'brain imaging, clinical, psychophysical and omics measures'
     drc: A2CPS
     c2m2: []
     portals: [https://a2cps.org/]
@@ -58,6 +80,11 @@ programs:
   - id: bridge2ai
     name: Bridge2AI
     full_name: Bridge to Artificial Intelligence
+    archived: false
+    last_cf_support_fy: null
+    cf_support_source: 'FY2027 CJ, PDF p. 8: FY2026 enacted $1,328 (thousands)'
+    data_type: non_sequencing
+    data_type_note: 'voice, clinical, imaging and sensor data; CM4AI adds protein maps and perturb-seq'
     drc: Bridge2AI
     c2m2: [cm4ai, b2ai_voice]
     components:
@@ -79,6 +106,10 @@ programs:
   - id: exrna
     name: exRNA
     full_name: Extracellular RNA Communication
+    archived: true
+    last_cf_support_fy: 2022
+    cf_support_source: 'FY2024 CJ, PDF p. 15: FY2022 final $11,236 (thousands). FY2025 CJ, PDF p. 15: FY2023 final $313. FY2026 CJ, PDF p. 8: FY2024 final $113, FY2025 enacted $0'
+    data_type: sequencing
     drc: ExRNA
     c2m2: [exrna]
     portals: [https://exrna.org/, https://exrna-atlas.org/]
@@ -91,6 +122,11 @@ programs:
   - id: glygen
     name: GlyGen
     full_name: GlyGen
+    archived: true
+    last_cf_support_fy: 2021
+    cf_support_source: 'Common Fund Glycoscience program. FY2023 CJ, PDF p. 15: FY2021 final $5,331 (thousands). FY2024 CJ, PDF p. 15: FY2022 final $472, FY2023 enacted $0'
+    data_type: non_sequencing
+    data_type_note: 'glycan and glycoprotein knowledgebase'
     drc: GlyGen
     c2m2: [glygen]
     portals: [https://www.glygen.org/]
@@ -103,6 +139,10 @@ programs:
   - id: gtex
     name: GTEx
     full_name: Genotype Tissue Expression
+    archived: true
+    last_cf_support_fy: 2017
+    cf_support_source: 'FY2019 CJ, PDF p. 4: FY2017 final $1,725 (thousands). FY2020 CJ, PDF p. 4: FY2018 final $577. FY2021 CJ, PDF p. 4: FY2019 final $772, FY2020 enacted $0'
+    data_type: sequencing
     drc: GTEx
     c2m2: [gtex]
     portals: [https://www.gtexportal.org/home/]
@@ -116,6 +156,11 @@ programs:
   - id: hmp
     name: HMP
     full_name: The Human Microbiome Project
+    archived: true
+    last_cf_support_fy: 2015
+    cf_support_source: 'FY2017 CJ, PDF p. 6: FY2015 actual $11,321 (thousands). FY2018 CJ, PDF p. 3: FY2016 final $154. FY2019 CJ, PDF p. 4: FY2017 final $210, FY2018 CR $0'
+    data_type: sequencing
+    data_type_note: 'iHMP adds metabolomics and proteomics'
     drc: HMP
     c2m2: [hmp]
     portals: [https://www.hmpdacc.org/hmp/resources/]
@@ -127,6 +172,10 @@ programs:
   - id: hubmap
     name: HuBMAP
     full_name: Human BioMolecular Atlas Program
+    archived: false
+    last_cf_support_fy: 2025
+    cf_support_source: 'FY2027 CJ, PDF p. 8: FY2025 final $19,562 (thousands), FY2026 enacted $350, FY2027 request $0'
+    data_type: multimodal_atlas
     drc: HuBMAP
     c2m2: [hubmap]
     portals: [https://hubmapconsortium.org/, https://portal.hubmapconsortium.org/]
@@ -140,6 +189,11 @@ programs:
   - id: idg
     name: IDG
     full_name: Illuminating the Druggable Genome
+    archived: true
+    last_cf_support_fy: 2023
+    cf_support_source: 'FY2025 CJ, PDF p. 15: FY2023 final $7,168 (thousands). FY2026 CJ, PDF p. 8: FY2024 final $390, FY2025 enacted $0'
+    data_type: non_sequencing
+    data_type_note: 'target knowledgebase, reagents and assays'
     drc: IDG
     c2m2: [idg]
     portals: [https://druggablegenome.net/, https://pharos.nih.gov/]
@@ -151,6 +205,10 @@ programs:
   - id: kidsfirst
     name: Kids First
     full_name: Gabriella Miller Kids First Pediatric Research
+    archived: false
+    last_cf_support_fy: 2025
+    cf_support_source: 'FY2027 CJ, PDF p. 8: FY2025 final $12,884 (thousands), FY2026 enacted $400, FY2027 request $0. The program moves out of the Common Fund in FY2026 (Gabriella Miller Kids First Research Act 2.0); it has not ended'
+    data_type: sequencing
     drc: Kids First
     c2m2: [kidsfirst]
     portals: [https://kidsfirstdrc.org/, https://portal.kidsfirstdrc.org/]
@@ -164,6 +222,11 @@ programs:
   - id: komp2
     name: KOMP2
     full_name: Knockout Mouse Phenotyping Program
+    archived: true
+    last_cf_support_fy: 2020
+    cf_support_source: 'FY2022 CJ, PDF p. 15: FY2020 final $10,981 (thousands). FY2023 CJ, PDF p. 15: FY2021 final $423, FY2022 CR $0'
+    data_type: non_sequencing
+    data_type_note: 'mouse phenotyping'
     drc: KOMP2
     c2m2: []
     # The Common Fund partner is KOMP2; its portal is the IMPC's (see #116 for loose vs
@@ -177,6 +240,11 @@ programs:
   - id: lincs
     name: LINCS
     full_name: Library of Integrated Network-based Cellular Signatures
+    archived: true
+    last_cf_support_fy: 2019
+    cf_support_source: 'FY2021 CJ, PDF p. 4: FY2019 final $9,946 (thousands). FY2022 CJ, PDF p. 15: FY2020 final $82, FY2021 enacted $0'
+    data_type: non_sequencing
+    data_type_note: 'mostly L1000, a bead-based expression assay; also RNA-seq, proteomics and imaging'
     drc: LINCS
     c2m2: [lincs]
     portals: [https://lincsproject.org/]
@@ -190,6 +258,10 @@ programs:
   - id: metabolomics
     name: Metabolomics
     full_name: Metabolomics
+    archived: true
+    last_cf_support_fy: 2021
+    cf_support_source: 'FY2023 CJ, PDF p. 15: FY2021 final $11,942 (thousands). FY2024 CJ, PDF p. 15: FY2022 final $106, FY2023 enacted $0'
+    data_type: non_sequencing
     drc: Metabolomics
     c2m2: [metabolomics]
     portals: [https://www.metabolomicsworkbench.org/]
@@ -203,6 +275,11 @@ programs:
   - id: motrpac
     name: MoTrPAC
     full_name: Molecular Transducers of Physical Activity Consortium
+    archived: false
+    last_cf_support_fy: null
+    cf_support_source: 'FY2027 CJ, PDF p. 8: FY2026 enacted $1,480 (thousands), FY2027 request $304'
+    data_type: multimodal_atlas
+    data_type_note: 'multi-omic tissue maps (sequencing, proteomics, metabolomics) of exercise; not a spatial atlas'
     drc: MoTrPAC
     c2m2: []
     portals: [https://motrpac-data.org/]
@@ -216,6 +293,11 @@ programs:
   - id: nph
     name: NPH
     full_name: Nutrition for Precision Health
+    archived: false
+    last_cf_support_fy: null
+    cf_support_source: 'FY2027 CJ, PDF p. 8: FY2026 enacted $42,015 (thousands), FY2027 request $220'
+    data_type: non_sequencing
+    data_type_note: 'diet, clinical, metabolomic and microbiome data'
     drc: NPH
     c2m2: []
     portals: [https://nutritionforprecisionhealth.org/]
@@ -227,6 +309,11 @@ programs:
   - id: scge
     name: SCGE
     full_name: Somatic Cell Genome Editing
+    archived: false
+    last_cf_support_fy: null
+    cf_support_source: 'FY2027 CJ, PDF p. 8: FY2026 enacted $83,849 (thousands)'
+    data_type: non_sequencing
+    data_type_note: 'editors, delivery systems and assays; sequencing is one readout'
     drc: SCGE
     c2m2: [scge]
     portals: [https://scge.mcw.edu/]
@@ -239,6 +326,10 @@ programs:
   - id: sennet
     name: SenNet
     full_name: The Cellular Senescence Network
+    archived: false
+    last_cf_support_fy: null
+    cf_support_source: 'FY2027 CJ, PDF p. 8: FY2026 enacted $7,868 (thousands)'
+    data_type: multimodal_atlas
     drc: SenNet
     c2m2: [sennet]
     portals: [https://sennetconsortium.org/, https://data.sennetconsortium.org/]
@@ -250,6 +341,10 @@ programs:
   - id: smaht
     name: SMaHT
     full_name: Somatic Mosaicism across Human Tissues
+    archived: false
+    last_cf_support_fy: null
+    cf_support_source: 'FY2027 CJ, PDF p. 8: FY2026 enacted $68,712 (thousands), FY2027 request $365'
+    data_type: sequencing
     drc: SMaHT
     c2m2: []
     portals: [https://smaht.org/, https://data.smaht.org/]
@@ -263,6 +358,11 @@ programs:
   - id: sparc
     name: SPARC
     full_name: Stimulating Peripheral Activity to Relieve Conditions
+    archived: false
+    last_cf_support_fy: 2024
+    cf_support_source: 'FY2026 CJ, PDF p. 8: FY2024 final $39,340 (thousands). FY2027 CJ, PDF p. 8: FY2025 final $311, FY2026 enacted $350, FY2027 request $0'
+    data_type: non_sequencing
+    data_type_note: 'physiology, anatomy and imaging of peripheral nerves'
     drc: SPARC
     c2m2: [sparc]
     portals: [https://sparc.science/]
