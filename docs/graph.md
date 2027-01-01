@@ -428,6 +428,7 @@ none has C2M2 or DRC assets yet; their repository datasets appear after the next
 (source `cfde_programs`), and warns when the two pages list programs or centers the registry
 doesn't have, or drop ones it does (`meta.drift` in the manifest).
 
+Programs also carry `archived`, `last_cf_support_fy` and `data_type` (#151).
 Resource columns: `resource_type` (program \| program_component \| center \| repository),
 `program`, `homepage`, and the [integration matrix](https://cfde.cloud/data/matrix):
 `drc_asset_types` (asset types with at least one live asset in `analytics.drc_dcc_assets`,
@@ -516,20 +517,49 @@ program pair reuse/mixed, or a dataset pair whose dataset is the program's (`hos
 `attributed_to`; attribution yes where asked); deposit the same way with relation deposit, plus
 asserted deposit links. Only program resources count; components count as their program.
 
-Scratch build 2026-12-14 (reusing / reusing 2+ / depositing / deposit only):
+Build 2027-01-01 (reusing / reusing 2+ / depositing / deposit only):
 
 | group | reusing | reusing 2+ | depositing | deposit only |
 |---|---|---|---|---|
-| R03 | 52 | 12 (23.1%) | 7 | 6 |
-| other CFDE awardee | 39 | 13 (33.3%) | 93 | 89 |
-| independent | 36,843 | 620 (1.7%) | 3,050 | 2,865 |
+| R03 | 56 | 13 (23.2%) | 7 | 6 |
+| other CFDE awardee | 42 | 15 (35.7%) | 94 | 90 |
+| independent | 36,809 | 616 (1.7%) | 2,875 | 2,690 |
 
-Without umbrella aliases, reuse is R03 49 / 12 and independent 36,268 / 462 (1.3%). Most
+Builds before #162 gave R03 52 / 12, other awardee 39 / 13 and independent 36,843 / 620: about
+4,600 full-text papers without a PMID in PMC were in the graph twice, and their mentions didn't
+meet their grants.
+
+In the 2026-12-14 build, without umbrella aliases, reuse is R03 49 / 12 and independent 36,268 / 462 (1.3%). Most
 "other CFDE awardee" papers deposit rather than reuse: about 140 of them are linked to one
 award (the Biomedical Data Commons Workbench OT2), mostly labs that deposited into Metabolomics
 Workbench. Compare R03 with independent work for a like-for-like reuse comparison.
 About 12% of program-level reuse labels are really mentions (gold-v1, `docs/reuse/classifier.md`;
 R03 14 of 14 correct), so the independent reuse counts are somewhat high.
+
+`sql/graph/11_reuse_after_support.sql` (#151): reuse papers published up to and after the
+program's last year of Common Fund support, and reuse by kind of data. Build 2027-01-01, programs
+whose support has ended (`last_cf_support_fy`) and that have 20 or more reuse papers:
+
+| program | last supported FY | reuse papers | through that year | after it | % after |
+|---|---|---|---|---|---|
+| HMP | 2015 | 1,923 | 316 | 1,602 | 83.5 |
+| GTEx | 2017 | 30,984 | 1,225 | 29,679 | 96.0 |
+| LINCS | 2019 | 2,523 | 324 | 2,188 | 87.1 |
+| KOMP2 | 2020 | 774 | 282 | 486 | 63.3 |
+| GlyGen | 2021 | 41 | 1 | 40 | 97.6 |
+| Metabolomics | 2021 | 321 | 73 | 248 | 77.3 |
+| exRNA | 2022 | 50 | 23 | 27 | 54.0 |
+| IDG | 2023 | 99 | 52 | 47 | 47.5 |
+| 4DN | 2024 | 408 | 238 | 168 | 41.4 |
+| HuBMAP | 2025 | 225 | 183 | 42 | 18.7 |
+| Kids First | 2025 | 151 | 127 | 23 | 15.3 |
+
+By kind of data: sequencing 33,404 papers (GTEx alone 30,984), non-sequencing 3,753, multimodal
+atlas 265. Read the share after support with care: it grows with the years since support ended,
+papers appear a year or more after the work, and some programs continued on other NIH money
+(Kids First moved out of the Common Fund, it did not end). `archived`, `last_cf_support_fy` and
+`data_type` are in `cfde_programs.yaml`; each year cites its Congressional Justification rows.
+`data_type` is our grouping, not NIH's.
 
 `sql/graph/09_fulltext_routes.sql`: papers mentioning a resource's datasets (hosted_by, or
 attributed_to for repository datasets), per route: the full-text scan, Europe PMC annotations
