@@ -74,8 +74,8 @@ and graph rows carry no text (#106), only the model's labels, probabilities and 
   asserted and repository-route programs; program pairs per program), seed 136. Labeled from
   the same text the model sees (`state`), with a reason per row. **The labeler was an AI
   agent (Claude Opus 5.5, the implementer of #136), not a person**, and labeled before
-  seeing any model output. A person should re-label a subset before the numbers go into a
-  report. Attribution labels are yes / no / unsure; "unsure" is a program-funded consortium
+  seeing any model output. A second AI labeler checked it in #144 (see "gold-v1").
+  Attribution labels are yes / no / unsure; "unsure" is a program-funded consortium
   lab's on-topic study deposited only in GEO (4DN, SCGE, SPARC), where "program data" is a
   policy question.
 - **The 45-sample** of cfde-dataset-inventory.md (`mention_sample_labels.tsv`).
@@ -87,6 +87,53 @@ and graph rows carry no text (#106), only the model's labels, probabilities and 
 
 No prompt was tuned on the sample: the questions above are the first version, so the sample
 is a test set, not a development set.
+
+## gold-v1: program pairs, two blind labelers (#144, 2027-01-01)
+
+`experiments/reuse/gold_v1_labels.tsv`, 220 (paper, program) pairs not in the sample above:
+
+- **random** (80): drawn at random from all program pairs. This is the estimate to quote.
+- **general** (100): spread evenly over programs and classifier labels, so rare programs and
+  hard cases are over-represented. A stress test.
+- **funded** (40): CFDE-funded papers the classifier calls reuse or deposit.
+
+Claude Opus 5.6 and GPT-6.2 Sol each labeled every pair from the classifier's own `state`, blind
+to its answers and to each other. Claude settled the 18 coarse disagreements before seeing the
+classifier's output for those pairs. The random frame was added after scoring the other two. **No person labeled any of these**, and both labelers saw the same excerpts
+as the classifier, so the set measures reading of the excerpts, not of the full paper.
+
+| set | level | n | agreement | kappa |
+|---|---|---|---|---|
+| gold-v1 | coarse | 220 | 0.92 | 0.87 |
+| gold-v1 | six labels | 220 | 0.86 | 0.82 |
+| 217-pair sample, second labeler (194 pairs still in the graph) | coarse | 194 | 0.96 | 0.94 |
+| 217-pair sample, second labeler | six labels | 194 | 0.82 | 0.77 |
+| 217-pair sample, second labeler | attribution (yes/no/unsure) | 61 | 0.89 | 0.78 |
+
+Classifier at the 0.6 threshold, random frame (Wilson 95% intervals):
+
+| class | precision | recall |
+|---|---|---|
+| reuse | 43/49 = 0.88 (0.76–0.94) | 43/44 = 0.98 (0.88–1.00) |
+| deposit | 1/1 | 1/2 |
+| not_used | 22/22 = 1.00 (0.85–1.00) | 22/34 = 0.65 (0.48–0.79) |
+
+CFDE-funded papers, precision: R03 reuse 14/14 (0.78–1.00), other awardee reuse 12/14
+(0.60–0.96), other awardee deposit 15/15 (0.80–1.00).
+
+- **Reuse counts run about 10% high.** About one in eight program pairs called reuse only
+  mentions the program, and few real reuses are missed. The 0.98 below came from a sample with
+  81 program pairs above the threshold, 5 per program; quote 0.88 for program-level reuse.
+- **Small programs are worse.** In the general frame, which weights programs evenly, reuse is
+  right for 27 of 35 and deposit for 19 of 25.
+- **The errors** are mentions read as use: programs named in the introduction, software (Azimuth,
+  Kids First workflows), generic phrases ("somatic cell genome editing") and bare references.
+  Pairs with only reference-list text are 268 of 37,350 reuse labels, so a rule for them alone
+  would change little.
+- **Deposit is rare** (3% of program pairs), so the random frame says almost nothing about it.
+
+`uv run python experiments/reuse/gold_eval.py` reprints these tables from the latest run;
+`gold_sample.py` redraws the sample.
 
 ## Evaluation
 
@@ -344,14 +391,15 @@ unchanged, so a weekly run only pays for new pairs.
 - **Resource use, not data**: KOMP2 mice, alleles and ES cells were labeled reuse_analysis
   by hand; the rubric is about data, so whether material use counts is a program decision.
 
-## Open questions (for the program office, #144)
+## Decisions (#144)
 
-1. **Human re-label.** The 217 hand labels were made by an AI agent. A person should re-label
-   a random subset (say 50, across strata) and we report agreement before these numbers go
-   into a PO / Council of Councils report.
-2. **Consortium-lab GEO deposits.** Is an on-topic study by a program-funded consortium lab,
-   deposited only in GEO (4DN, SCGE, SPARC), "program data"? Those pairs are labeled
-   "unsure"; the classifier scores them below 0.5 (not program data).
+1. **Labels are AI-made, by two vendors' models.** Say so wherever these numbers are quoted. A
+   person can still label `gold-v1` later; the scripts take the labels as they are.
+2. **Consortium-lab GEO deposits are not counted as program data.** These are on-topic studies by
+   program-funded consortium labs deposited only in GEO (4DN, SCGE, SPARC). The second labeler
+   also called all 9 such pairs in the 217-pair sample "unsure", so the text doesn't settle it.
+   This keeps current behavior (the classifier scores them below 0.5). It's a default, not a
+   program-office ruling: to count them, change how `attribution_probability` is read.
 
 ## Running it
 
