@@ -37,6 +37,7 @@ from cfde_atlas_etl.flows.dataset_mentions import dataset_mentions
 from cfde_atlas_etl.flows.dbgap_requesters import dbgap_requesters
 from cfde_atlas_etl.flows.dcc_deposits import dcc_deposits
 from cfde_atlas_etl.flows.drc import load_drc
+from cfde_atlas_etl.flows.drc_links import drc_links
 from cfde_atlas_etl.flows.fourdn import fourdn
 from cfde_atlas_etl.flows.ga import load_ga
 from cfde_atlas_etl.flows.github import load_github
@@ -134,6 +135,9 @@ async def load_all() -> dict[str, Any]:
     else:
         name, c2m2 = await _safe("c2m2", load_c2m2)
         results[name] = c2m2
+        # Do the registered file and code URLs resolve? (#155)
+        name, links = await _safe("drc_links", drc_links)
+        results[name] = links
 
     # Opt-in: PUBSEARCH_PROGRAMS=cfde,kf runs the Europe PMC search per program (#58).
     for program in filter(None, os.environ.get("PUBSEARCH_PROGRAMS", "").split(",")):
