@@ -70,6 +70,16 @@ CREATE OR REPLACE TABLE mentions AS
 CREATE OR REPLACE TABLE mentions_resource AS
     WITH m AS (SELECT * FROM '{d}/edges/mentions_resource.parquet')
     SELECT DISTINCT src, dst, relation FROM m WHERE method = '{label_method}';
+-- What a paper's text cites, per full-text or annotation route (#154): dataset identifiers, and
+-- the program's portal ids and data releases. Repository and DCC records are left out: they link
+-- a paper to a dataset without the paper citing it.
+CREATE OR REPLACE TABLE cites_dataset AS
+    SELECT DISTINCT src, dst FROM '{d}/edges/mentions.parquet'
+    WHERE primary_knowledge_source IN ('cdsci:pmc_fulltext', 'epmc', 'datacite:mdc', 'cfde-atlas:dataset_mentions');
+CREATE OR REPLACE TABLE program_text AS
+    SELECT src, dst, list_contains((evidence->'$.kinds')::VARCHAR[], 'accession') AS accession,
+           len((evidence->'$.versions')::VARCHAR[]) > 0 AS version
+    FROM '{d}/edges/mentions_resource.parquet' WHERE primary_knowledge_source = 'cdsci:pmc_fulltext';
 -- The classifier's attribution answer per (paper, dataset): null where it wasn't asked.
 CREATE OR REPLACE TABLE mention_attribution AS
     SELECT src, dst, max(attribution_probability) AS attribution_probability
@@ -155,7 +165,7 @@ def run_queries(con: duckdb.DuckDBPyConnection, names: list[str] | None = None) 
         *setup, final = [q for q in strip_comments(path.read_text()).split(";") if q.strip()]
         for stmt in setup:
             con.execute(stmt)
-        con.sql(final).show(max_rows=25, max_width=200)
+        con.sql(final).show(max_rows=60, max_width=200)
 
 
 def main() -> None:

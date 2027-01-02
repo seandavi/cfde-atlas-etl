@@ -41,6 +41,22 @@ CREATE OR REPLACE MACRO pmc_dataset_edges() AS TABLE
     FROM m WHERE dst IS NOT NULL
     GROUP BY paper_id, dst;
 
+-- Data release a sentence states for a program: GTEx 4, 6, 6p, 7, 8, 9, 10 and the IMPC's numbered
+-- data releases (KOMP2); NULL elsewhere (#154). The other programs' version strings are mostly
+-- software versions or 16S regions (HMP "V1-V3"), so they aren't read. Portal URLs are dropped
+-- first: "GTEx portal (https://gtexportal.org, v8)".
+CREATE OR REPLACE MACRO program_version(program, s) AS nullif(lower(CASE program
+    WHEN 'gtex' THEN
+        coalesce(nullif(regexp_extract(
+            regexp_replace(s, '(?:https?://|www\.)?[a-z0-9.-]*gtexportal\.org[^\s);,]*', ' ', 'gi'),
+            '(?i)(?:GTEx|Genotype[- ]Tissue Expression)(?:\.|[^.;]{0,60}?[^A-Za-z0-9.])'
+            || '(?:v|ver|version|release)[\s_.-]{0,2}v?(4|6p?|7|8|9|10)(?:\.0)?(?:[^.\dA-Za-z]|\.?\s|\.?$)', 1), ''),
+          regexp_extract(s, '(?i)\b(?:v|version|release)[\s_.-]{0,2}v?(4|6p?|7|8|9|10)(?:\.0)?\)? '
+            || '(?:release )?(?:of|from) (?:the )?(?:GTEx|Genotype[- ]Tissue)', 1))
+    WHEN 'komp2' THEN regexp_extract(s, '(?i)\b(?:data[ -]releases?|(?:IMPC|Consortium)\)?,? \(?release|DR'
+            || '|\(release|releases/release)[\s_.-]{0,3}(?:DR|v)?\s?([12]?\d(?:\.\d)?)\b(?:[^-\d]|$)', 1)
+    END), '');
+
 -- Program names: only the mentions the stage judged to name the program (an unambiguous name,
 -- or an ambiguous acronym with context or the full name in the same paper), plus DCC portal ids
 -- that identify one program. `kinds` says which anchor kinds back the edge (#152): name | url |
@@ -51,6 +67,8 @@ CREATE OR REPLACE MACRO pmc_program_edges() AS TABLE
            list_sort(list_distinct(list(x.section_type))) AS sections,
            list_sort(list_distinct(list(x.name))) AS names,
            list_sort(list_distinct(list(x.kind))) AS kinds,
+           coalesce(list_sort(list_distinct(list(program_version(x.program, x.sentence))
+               FILTER (WHERE program_version(x.program, x.sentence) IS NOT NULL))), []) AS versions,
            count(*) AS n_mentions,
            list(pmc_anchor(x, p.text_ok) ORDER BY x.passage_index, x.start_offset)[1:10] AS anchors
     FROM '{{staged:pmc_fulltext_mentions}}/program_mentions.parquet' x
