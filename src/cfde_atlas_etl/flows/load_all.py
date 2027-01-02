@@ -54,6 +54,7 @@ from cfde_atlas_etl.flows.pubsearch_run import pubsearch_run
 from cfde_atlas_etl.flows.refresh_inventory import refresh_inventory
 from cfde_atlas_etl.flows.reuse_classifier import reuse_classifier
 from cfde_atlas_etl.flows.ror_match import ror_match
+from cfde_atlas_etl.flows.tool_papers import tool_papers
 from cfde_atlas_etl.runlog import flow
 
 logger = logging.getLogger(__name__)
@@ -138,6 +139,10 @@ async def load_all() -> dict[str, Any]:
         # Do the registered file and code URLs resolve? (#155)
         name, links = await _safe("drc_links", drc_links)
         results[name] = links
+
+    # Papers that name CFDE tools, from the weekly lake stage (#153).
+    name, tools = await _safe("tool_papers", tool_papers)
+    results[name] = tools
 
     # Opt-in: PUBSEARCH_PROGRAMS=cfde,kf runs the Europe PMC search per program (#58).
     for program in filter(None, os.environ.get("PUBSEARCH_PROGRAMS", "").split(",")):

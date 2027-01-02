@@ -476,6 +476,19 @@ identifiers and program names Europe PMC does not annotate (portal ids: Metabolo
   judged-in papers per kind, agent read): IMPC full name and URL 20/20; bare IMPC 14/20 before
   it became ambiguous (invasive micropapillary carcinoma), 19/20 after; Connectivity Map
   family 20/20; accessions 6/20 before the MW id check, 20/20 after.
+- **CFDE tools** (#153): the same stage writes `tool_mentions.parquet`, one row per tool of
+  `CFDE_TOOLS` and paper; `flows.tool_papers` loads it, and `analytics.cfde_tool_use_by_year`
+  counts Methods-section papers per tool and year, CFDE awardee papers apart. Not in the graph.
+  Lake of 2027-01-01, papers naming the tool in Methods / anywhere, awardee papers excluded:
+  Enrichr 10,954 / 13,832, Harmonizome 530 / 1,344, DrugCentral 179 / 413, GlyGen 43 / 155,
+  SigCom LINCS 24 / 67, Playbook Workflow Builder 0 / 3, Data Distillery 0 / 1, CFDE Workbench
+  0 / 0. "Is it this tool?", random Methods papers read by an AI (Wilson 95%): Enrichr,
+  Harmonizome, DrugCentral and GlyGen 25/25 each (0.87-1.00), SigCom LINCS 31/31 (0.89-1.00),
+  and all 6 Methods papers of the three platform tools. Before the exclusions Enrichr had 24/25
+  (normR's `enrichR()`) and GlyGen 21/25 (Glygen Corp cartridges and tips). This checks the
+  name, not use: GlyGen in particular is often described rather than used. Papers that only
+  cite a tool's article are missed. Not counted: Reveal and CFDE Cloud Workspace (ordinary
+  words), and CFDE Knowledge Center, PerturbSeqr and bio.autorxiv (at most one paper each).
 - **Graph**: `mentions` paper → dataset (`cdsci:pmc_fulltext`, `prediction` /
   `text_mining_agent`, method `regex-v1`, no relation label) for datasets that are already
   nodes, and the new kind `mentions_resource` paper → `resource:<program>` for program names.

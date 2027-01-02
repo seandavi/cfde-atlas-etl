@@ -504,7 +504,7 @@ PMC_PROGRAMS: dict[str, dict] = {
         "names": ["GlyGen"],
         "ambiguous": ["GlyGen"],
         "context": r"glycan|glyco|GlyTouCan|GlyCosmos|glygen\.org|portal|database|knowledgebase",
-        "not": r"Glygen Corp|Top.?Tip|Columbia, M(?:D|aryland)|\bC18\b|\btips?\b|desalt",
+        "not": r"Glygen Corp|Top.?Tip|cartridge|catalog no|Columbia, M(?:D|aryland)|\bC18\b|\btips?\b|desalt",
     },
     "hmp": {
         "names": [
@@ -558,6 +558,19 @@ PMC_PROGRAMS: dict[str, dict] = {
     "smaht": {"names": ["SMaHT", "Somatic Mosaicism across Human Tissues"]},
     "a2cps": {"names": ["A2CPS", "Acute to Chronic Pain Signatures"]},
 }
+# CFDE tools (#153): dictionary name -> regex for its other meaning in the sentence, if any. Left out:
+# Reveal and CFDE Cloud Workspace (ordinary words), and CFDE Knowledge Center, PerturbSeqr and
+# bio.autorxiv (at most one paper in a full-text scan, 2027-01-01).
+CFDE_TOOLS: dict[str, str] = {
+    "Enrichr": r"normR",  # the peak caller's enrichR() function
+    "Harmonizome": "",
+    "SigCom LINCS": "",
+    "DrugCentral": "",
+    "GlyGen": PMC_PROGRAMS["glygen"]["not"],
+    "Playbook Workflow Builder": "",
+    "CFDE Workbench": "",
+    "Data Distillery": "",
+}
 # ponytail: NPH (#130) has no entry: "NPH" is mostly normal pressure hydrocephalus / NPH insulin and
 # "Nutrition for Precision Health" isn't in the lake dictionary yet. UDN is not a CFDE partner.
 assert set(PMC_PROGRAMS) <= load_registry().resource_ids(), "PMC_PROGRAMS ids must be registry ids"
@@ -605,7 +618,7 @@ def mention_tables(con) -> tuple[str, str, dict]:
 def build_pmc_mentions(
     con, accession_table: str, name_table: str, repo_run: Path, mw_run: Path | None = None
 ) -> None:
-    """Temp tables dataset_mentions, program_mentions, papers (pmc_fulltext_mentions).
+    """Temp tables dataset_mentions, program_mentions, tool_mentions, papers (pmc_fulltext_mentions).
 
     `mw_run`: a metabolomics_workbench staging run; without it, MW ST/PR ids give no program
     anchor (they can't be told from look-alike ids)."""
@@ -676,9 +689,16 @@ def build_pmc_mentions(
       from {accession_table} a join (select * from {acc_programs}) p using (accession_type)
       where a.accession_type not in ('mw_study', 'mw_project')
          or a.accession in ({mw_ids})""")
+    con.sql(f"""create temp table tool_mentions as
+      select name AS tool, pmcid, bool_or(section_type = 'METHODS') AS in_methods,
+             count(*) AS n_mentions
+      from {name_table} join {values(list(CFDE_TOOLS.items()), "name, not_re")} using (name)
+      where not_re = '' or not regexp_matches(sentence, '(?i)' || not_re)
+      group by all""")
     con.sql("""create temp table papers as
       with p as (select distinct pmcid from dataset_mentions
-                 union select distinct pmcid from program_mentions),
+                 union select distinct pmcid from program_mentions
+                 union select pmcid from tool_mentions),
       d as (select pmcid, any_value(pmid) pmid, any_value(doi) doi, any_value(title) title,
                    any_value(license) license, any_value(snapshot_version) pmc_release
             from lake.pmc.documents where pmcid in (select pmcid from p) group by pmcid),
@@ -755,10 +775,11 @@ def stage_pmc_mentions() -> Path:
         "repo_datasets_run": str(repo_run),
         "metabolomics_workbench_run": str(mw_run),
         "programs": PMC_PROGRAMS,
+        "tools": CFDE_TOOLS,
         "script": "scripts/stage_lake.py",
     }
     with stage("pmc_fulltext_mentions", meta=meta) as run:
-        for t in ("dataset_mentions", "program_mentions", "papers"):
+        for t in ("dataset_mentions", "program_mentions", "tool_mentions", "papers"):
             run.write_parquet(t, con, f"select * from {t}")
             print(t, run.files[f"{t}.parquet"], flush=True)
     print(run.path)
