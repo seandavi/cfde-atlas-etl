@@ -1,15 +1,29 @@
-# GA4 property -> CFDE core_project_number crosswalk.
+# GA4 properties the GA flow loads. Copy to raw/manual-ga-properties.yaml (gitignored) to turn
+# the flow on; without that file it does nothing.
 #
-# Each DCC must grant our service account Viewer access on their GA4 property
-# before its data can be ingested. List approved properties here.
+# Loading a property puts its traffic in the analytics views, which the public MCP server serves.
+# Have the owning team's OK first.
 #
-# Copy this file to raw/manual-ga-properties.yaml (gitignored on real envs)
-# and fill in the entries.
+# Draft for #149: the DCC (program) properties our service account could read on 2027-01-01. The
+# five center properties are not here (#148).
 
 properties:
-  - property_id: "123456789"      # GA4 property numeric id
-    display_name: "GTEx Portal"
-    hostname: "gtexportal.org"
-    core_project_number: "U54OD036472"
-    dcc: "GTEx"
-    granted_at: "2026-01-15"      # date access was granted
+  - {property_id: "361964108", dcc: GlyGen, display_name: GlyGen, hostname: www.glygen.org}
+  - {property_id: "379500195", dcc: HuBMAP, display_name: HuBMAP Portal, hostname: portal.hubmapconsortium.org}
+  - {property_id: "381525051", dcc: HuBMAP, display_name: HuBMAP Consortium, hostname: hubmapconsortium.org}
+  - {property_id: "338904533", dcc: SenNet, display_name: SenNet Data Portal, hostname: data.sennetconsortium.org}
+  - {property_id: "444117607", dcc: SenNet, display_name: SenNet Consortium, hostname: sennetconsortium.org}
+  - {property_id: "407955103", dcc: Metabolomics, display_name: Metabolomics Workbench, hostname: www.metabolomicsworkbench.org}
+  - {property_id: "422474776", dcc: SMaHT, display_name: SMaHT Data Portal, hostname: data.smaht.org}
+  - {property_id: "365437427", dcc: IDG, display_name: Druggablegenome.net, hostname: druggablegenome.net}
+  - {property_id: "259669085", dcc: IDG, display_name: Pharos, hostname: pharos.nih.gov}
+  - {property_id: "367401149", dcc: IDG, display_name: DrugCentral, hostname: drugcentral.org}
+  - {property_id: "355946883", dcc: ExRNA, display_name: exRNA Atlas, hostname: exrna-atlas.org}
+  - {property_id: "386147844", dcc: 4DN, display_name: 4DN Data Portal, hostname: data.4dnucleome.org}
+# To confirm before use:
+#  - 193868416  GTEx: named "Broad GTEX Development", but its traffic is gtexportal.org
+#  - 503949232  GlyGen: GlyTableMaker, one tool
+#  - 356449226  IDG: TIGA, one tool (unmtid-shinyapps.net)
+#  - 443215002  SenNet: documentation site
+# Left out: HuBMAP and SenNet ingest boards (438984913, 439010640; for data submitters), Pharos
+# Backend PROD (175653898; no data), the ICC evaluation dashboard (468624767; not a DCC).

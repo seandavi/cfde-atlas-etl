@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from datetime import date, timedelta
+
 import httpx
 import pytest
 from pytest_httpx import HTTPXMock
 
+from cfde_atlas_etl.flows.ga import returning_daily
 from cfde_atlas_etl.sources.google_analytics import (
     DATA_API_BASE,
     report_request,
@@ -62,3 +65,27 @@ async def test_run_report_posts_with_bearer_token(httpx_mock: HTTPXMock) -> None
     assert result["rows"][0]["metricValues"][0]["value"] == "42"
     sent = httpx_mock.get_requests()[0]
     assert sent.headers["Authorization"] == "Bearer fake-token"
+
+
+def test_returning_daily_flags_spikes() -> None:
+    start = date(2026, 1, 1)
+    users = [10] * 30 + [51, 50, 10]  # day 31 is over 5x the median of 10, day 32 is exactly 5x
+    users[5] = 0  # GA leaves out a day without returning users
+    rows = [
+        {
+            "dimensionValues": [{"value": f"{start + timedelta(days=i):%Y%m%d}"}, {"value": kind}],
+            "metricValues": [{"value": str(n)}],
+        }
+        for i, u in enumerate(users)
+        for kind, n in (("new", 999), ("returning", u))
+        if n
+    ]
+    days = returning_daily({"rows": rows}, end=start + timedelta(days=34))
+    assert [d[1] for d in days] == [*users, 0, 0]  # filled up to `end`
+    assert [d[0] for d in days if d[3]] == [date(2026, 1, 31)]
+    assert days[27][2] is None and days[28][2] == 10.0
+
+    small = [{**r, "metricValues": [{"value": "1"}]} for r in rows]
+    small[-1] = {**small[-1], "metricValues": [{"value": "19"}]}  # 19x the median, under the floor
+    assert not any(d[3] for d in returning_daily({"rows": small}, end=start + timedelta(days=32)))
+    assert returning_daily({}, end=start) == []
