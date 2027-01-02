@@ -77,6 +77,9 @@ def staged(tmp_path: Path) -> duckdb.DuckDBPyConnection:
         _row("PMC13", "IMPC", "IMPC data.", 13),  # an umbrella name is not the program's full name
         _row("PMC14", "mousephenotype.org", "See mousephenotype.org.", 14),
         _row("PMC16", "IMPC", "Invasive micropapillary carcinoma (IMPC) of the breast.", 15),
+        _row("PMC17", "Enrichr", "Pathways were tested with Enrichr.", 16),
+        _row("PMC18", "Enrichr", "Peaks were called with the normR enrichR function.", 17),
+        _row("PMC19", "GlyGen", "Glycans were cleaned on graphitized cartridges (GlyGen).", 18),
     ]
     con.execute(
         "CREATE TABLE nm AS SELECT * EXCLUDE (exact), exact, exact AS name FROM (VALUES "
@@ -95,6 +98,11 @@ def staged(tmp_path: Path) -> duckdb.DuckDBPyConnection:
     )
     stage["build_pmc_mentions"](con, "acc", "nm", repo_run, mw_run)
     return con
+
+
+def test_tool_mentions(staged: duckdb.DuckDBPyConnection) -> None:
+    assert staged.sql("FROM tool_mentions").fetchall() == [("Enrichr", "PMC17", True, 1)]
+    assert staged.sql("SELECT count(*) FROM papers WHERE pmcid = 'PMC17'").fetchone() == (1,)
 
 
 def test_stage_keeps_the_cfde_slice(staged: duckdb.DuckDBPyConnection) -> None:
@@ -128,6 +136,7 @@ def test_stage_keeps_the_cfde_slice(staged: duckdb.DuckDBPyConnection) -> None:
         "PMC13:KOMP": "context",
         "PMC13:IMPC": "no_context",
         "PMC16:IMPC": "other_meaning",
+        "PMC19:GlyGen": "other_meaning",
         "PMC14:mousephenotype.org": "unambiguous",
     }
     kinds = dict(staged.sql("SELECT pmcid || ':' || name, kind FROM program_mentions").fetchall())
