@@ -196,3 +196,26 @@ def test_build_gates_text_by_license_and_keeps_known_datasets(
         ("PMC8", "resource:gtex", ["GTEx"], ["name"]),
         ("PMC9", "resource:4dn", ["4DNES1234567"], ["accession"]),
     ]
+
+
+def test_program_version() -> None:
+    con = duckdb.connect()
+    sql = (gb.SQL_DIR / "shared" / "53_pmc_fulltext.sql").read_text()
+    start = sql.index("CREATE OR REPLACE MACRO program_version")
+    con.execute(sql[start : sql.index("'');", start) + 4])
+
+    def version(program: str, sentence: str) -> str | None:
+        row = con.execute("SELECT program_version(?, ?)", [program, sentence]).fetchone()
+        assert row
+        return row[0]
+
+    assert version("gtex", "eQTLs from GTEx v8 were used.") == "8"
+    assert version("gtex", "Genotype-Tissue Expression (GTEx) project V6P") == "6p"
+    assert version("gtex", "the GTEx portal (https://gtexportal.org/home, release v7).") == "7"
+    assert version("gtex", "GTEx_Analysis_2017-06-05_v8_RNASeQCv1.1.9_gene_tpm.gct") == "8"
+    assert version("gtex", "samples of the version 7 release of GTEx") == "7"
+    assert version("gtex", "GTEx data were tested with DESeq2 (version 1.38.3).") is None
+    assert version("gtex", "GTEx samples were run through GEPIA2 (version 2)") is None
+    assert version("komp2", "We used IMPC data release 17.0.") == "17.0"
+    assert version("komp2", "IMPC genes were mapped to ENSEMBL release-85.") is None
+    assert version("hmp", "HMP V1-V3 reads, version 8") is None

@@ -561,6 +561,36 @@ papers appear a year or more after the work, and some programs continued on othe
 `data_type` are in `cfde_programs.yaml`; each year cites its Congressional Justification rows.
 `data_type` is our grouping, not NIH's.
 
+`sql/graph/12_provenance_citation.sql` (#154): of the papers that reuse a program's data, the
+share that say **which** data, by a dataset identifier of the program (accession, portal id, DOI,
+dbGaP phs number) or a numbered data release (GTEx and IMPC only; the other programs' version
+strings are mostly software versions). CFDE-funded and independent papers apart, per year.
+Build 2027-01-01, programs with 100 or more independent reuse papers:
+
+| program | independent papers | say which data | CFDE-funded papers | say which data |
+|---|---|---|---|---|
+| GTEx | 30,924 | 21.9% | 48 | 52.1% |
+| LINCS | 2,487 | 6.2% | 30 | 6.7% |
+| HMP | 1,921 | 3.4% | 0 | |
+| KOMP2 | 763 | 4.7% | 10 | 40.0% |
+| 4DN | 375 | 66.7% | 13 | 38.5% |
+| Metabolomics | 291 | 60.1% | 9 | 66.7% |
+| HuBMAP | 195 | 12.3% | 9 | 11.1% |
+| Kids First | 137 | 38.7% | 10 | 80.0% |
+
+- **The CFDE-funded groups are small**; only GTEx and LINCS have 30 papers or more.
+- **0% can mean "not measurable".** We recognize few or no identifiers for GlyGen, IDG, Bridge2AI,
+  SMaHT and A2CPS, so their zeros say nothing about the papers.
+- **4DN and Metabolomics Workbench rates run high**, because a paper can be found through the
+  identifier itself: citing one helps it into the denominator.
+- Only the scanned full text counts, not supplementary files, so a rate is a floor.
+
+Checked by an AI reading the text, 2027-01-01: identifier hits 30 of 30 cite the program's data;
+GTEx release hits 54 of 55 (the miss read another tool's "version 3.0"; release 3 is no longer
+matched) and IMPC 19 of 20 (an Ensembl release; now excluded). Of 70 misses read in the full text
+(37 GTEx, 12 KOMP2, 11 LINCS, 10 HMP), one cited program identifiers we don't have (HMP
+reference-genome BioProjects).
+
 `sql/graph/09_fulltext_routes.sql`: papers mentioning a resource's datasets (hosted_by, or
 attributed_to for repository datasets), per route: the full-text scan, Europe PMC annotations
 (`epmc`), the Data Citation Corpus (`mdc`), and the #86 Europe PMC search + JATS scan; plus
